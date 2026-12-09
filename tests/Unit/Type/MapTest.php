@@ -14,6 +14,7 @@ namespace MessagePack\Tests\Unit\Type;
 use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
 use MessagePack\Type\Map;
+use MessagePack\TypeTransformer\CanBePackedTransformer;
 use PHPUnit\Framework\TestCase;
 
 final class MapTest extends TestCase
@@ -29,7 +30,7 @@ final class MapTest extends TestCase
     public function testCanBePacked() : void
     {
         $raw = [1, 2, 3];
-        $packer = new Packer();
+        $packer = new Packer(null, [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Map($raw));
         $unpacked = (new BufferUnpacker($packed))->unpack();

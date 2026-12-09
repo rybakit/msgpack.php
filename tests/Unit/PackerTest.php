@@ -17,7 +17,9 @@ use MessagePack\Exception\PackingFailedException;
 use MessagePack\Extension\TimestampExtension;
 use MessagePack\Packer;
 use MessagePack\PackOptions;
+use MessagePack\Type\Bin;
 use MessagePack\Type\Ext;
+use MessagePack\TypeTransformer\CanBePackedTransformer;
 use PHPUnit\Framework\TestCase;
 
 final class PackerTest extends TestCase
@@ -26,7 +28,7 @@ final class PackerTest extends TestCase
 
     protected function setUp() : void
     {
-        $this->packer = new Packer(PackOptions::DETECT_STR_BIN, [new TimestampExtension()]);
+        $this->packer = new Packer(PackOptions::DETECT_STR_BIN, [new TimestampExtension(), new CanBePackedTransformer()]);
     }
 
     /**
@@ -186,6 +188,17 @@ final class PackerTest extends TestCase
         );
 
         $packer->pack($obj);
+    }
+
+    public function testPackThrowsExceptionOnCanBePackedValueWithoutTransformer() : void
+    {
+        $this->expectException(PackingFailedException::class);
+        $this->expectExceptionMessage(\sprintf(
+            'Unsupported type "%s", maybe you forgot to register the type transformer or extension?',
+            Bin::class,
+        ));
+
+        (new Packer())->pack(new Bin('abc'));
     }
 
     /**

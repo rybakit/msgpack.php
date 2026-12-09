@@ -11,12 +11,13 @@
 
 use MessagePack\Packer;
 use MessagePack\Type\Bin;
+use MessagePack\TypeTransformer\CanBePackedTransformer;
 
 require __DIR__.'/autoload.php';
 
 // https://stackoverflow.com/questions/40808984/msgpack-between-php-and-javascript
 
-$packer = new Packer();
+$packer = new Packer(transformers: [new CanBePackedTransformer()]);
 $packed = $packer->pack(['name' => new Bin('value')]);
 $bytes = unpack('C*', $packed);
 

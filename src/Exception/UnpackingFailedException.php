@@ -61,6 +61,6 @@ class UnpackingFailedException extends \RuntimeException
             return null;
         })();
 
-        return new self('Invalid map key type: expected int, str or bin but got '.(\is_null($type) ? \sprintf('0x%x', $code) : \sprintf('%s (0x%x)', $type, $code)));
+        return new self('Invalid map key type: expected int, str or bin but got '.(null === $type ? \sprintf('0x%x', $code) : \sprintf('%s (0x%x)', $type, $code)));
     }
 }

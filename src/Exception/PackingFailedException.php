@@ -22,4 +22,9 @@ class PackingFailedException extends \RuntimeException
             \is_object($value) ? $value::class : \gettype($value)
         ));
     }
+
+    public static function maximumNestingDepthExceeded() : self
+    {
+        return new self('Maximum nesting depth exceeded (is there a cyclic reference?)');
+    }
 }

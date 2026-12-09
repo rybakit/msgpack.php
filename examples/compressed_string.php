@@ -17,8 +17,8 @@ use MessagePack\Packer;
 require __DIR__.'/autoload.php';
 
 $extension = new TextExtension(3);
-$packer = new Packer(null, [$extension]);
-$unpacker = new BufferUnpacker('', null, [$extension]);
+$packer = new Packer(transformers: [$extension]);
+$unpacker = new BufferUnpacker(extensions: [$extension]);
 
 $longString = <<<STR
 Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod
