@@ -396,8 +396,8 @@ from the payload keep their default values.
 constructor argument. Use `ObjectExtension::allowAll()` for trusted payloads only, since instantiating arbitrary
 classes from untrusted input enables PHP object injection.
 
-**Errors.** `PackingFailedException` is thrown when packing unsupported objects (closures, generators, anonymous
-classes) and objects nested more than 128 levels deep, which includes cyclic references. When unpacking,
+**Errors.** `PackingFailedException` is thrown when packing unsupported objects (closures, generators, anonymous or
+internal final classes) and objects nested more than 128 levels deep, which includes cyclic references. When unpacking,
 `UnpackingFailedException` is thrown for a class that is not allowed, does not exist or cannot be instantiated,
 for an unknown or non-public property (except on `stdClass` and its subclasses), for a value that cannot be
 assigned to a property, and for objects nested more than 128 levels deep.

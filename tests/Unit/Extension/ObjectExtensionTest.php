@@ -478,6 +478,7 @@ final class ObjectExtensionTest extends TestCase
         yield 'anonymous class' => [new class {
             public int $x = 1;
         }];
+        yield 'internal final class' => [new \Attribute()];
     }
 
     /**

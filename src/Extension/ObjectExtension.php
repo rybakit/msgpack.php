@@ -319,16 +319,8 @@ final class ObjectExtension implements Extension
         }
 
         $ref = new \ReflectionClass($value);
-        if ($ref->isAnonymous()) {
+        if ($ref->isAnonymous() || ($ref->isInternal() && $ref->isFinal())) {
             return self::PACK_UNSUPPORTED;
-        }
-
-        if ($ref->isInternal() && $ref->isFinal()) {
-            try {
-                $ref->newInstanceWithoutConstructor();
-            } catch (\Throwable) {
-                return self::PACK_UNSUPPORTED;
-            }
         }
 
         return \method_exists($value, '__serialize')
