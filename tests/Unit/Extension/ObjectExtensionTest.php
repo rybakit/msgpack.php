@@ -177,6 +177,55 @@ final class ObjectExtensionTest extends TestCase
         self::assertSame('private', $result->getPriv());
     }
 
+    public function testUnknownPropertyOnDtoThrowsWithoutDeprecation() : void
+    {
+        $packed = $this->rawObject(SimpleDto::class, [
+            'name' => 'Alice',
+            'age' => 30,
+            'extra' => 'unexpected',
+        ]);
+
+        $deprecations = [];
+        \set_error_handler(static function (int $severity, string $message) use (&$deprecations) : bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_DEPRECATED);
+
+        try {
+            $this->unpacker->reset($packed)->unpack();
+            self::fail('Expected UnpackingFailedException');
+        } catch (UnpackingFailedException $e) {
+            self::assertSame('Property "'.SimpleDto::class.'::$extra" does not exist or is not public', $e->getMessage());
+            self::assertSame([], $deprecations);
+        } finally {
+            \restore_error_handler();
+        }
+    }
+
+    /**
+     * @dataProvider provideNonPublicPropertyPayloads
+     */
+    public function testNonPublicPropertyInPayloadThrows(string $property, mixed $value) : void
+    {
+        $packed = $this->rawObject(PrivatePropsDto::class, [
+            'pub' => 'changed',
+            $property => $value,
+        ]);
+
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage(\sprintf('Property "%s::$%s" does not exist or is not public', PrivatePropsDto::class, $property));
+
+        $this->unpacker->reset($packed)->unpack();
+    }
+
+    public static function provideNonPublicPropertyPayloads() : iterable
+    {
+        yield 'protected' => ['prot', 'injected-prot'];
+        yield 'private' => ['priv', 'injected-priv'];
+        yield 'NUL-prefixed' => ["\0hidden", 1];
+    }
+
     public function testRoundTripNestedDifferentClasses() : void
     {
         $inner = new SimpleDto('inner', 1);
@@ -448,28 +497,17 @@ final class ObjectExtensionTest extends TestCase
         yield 'internal final class' => [\Closure::class];
     }
 
-    /**
-     * @dataProvider provideInvalidHydrationData
-     *
-     * @param class-string<\Error> $previous
-     */
-    public function testHydrationErrorsAreReportedAsUnpackingFailures(array $data, string $previous) : void
+    public function testHydrationErrorsAreReportedAsUnpackingFailures() : void
     {
-        $packed = $this->rawObject(SimpleDto::class, $data);
+        $packed = $this->rawObject(SimpleDto::class, ['name' => 'Alice', 'age' => 'not a number']);
 
         try {
             $this->unpacker->reset($packed)->unpack();
             self::fail('Expected UnpackingFailedException');
         } catch (UnpackingFailedException $e) {
             self::assertStringContainsString('Unable to hydrate "'.SimpleDto::class.'"', $e->getMessage());
-            self::assertInstanceOf($previous, $e->getPrevious());
+            self::assertInstanceOf(\TypeError::class, $e->getPrevious());
         }
-    }
-
-    public static function provideInvalidHydrationData() : iterable
-    {
-        yield 'wrong property type' => [['name' => 'Alice', 'age' => 'not a number'], \TypeError::class];
-        yield 'property name starting with NUL' => [["\0hidden" => 1], \Error::class];
     }
 
     public function testNestingUpToTheLimitUnpacks() : void

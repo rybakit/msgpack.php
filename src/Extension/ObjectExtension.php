@@ -35,8 +35,8 @@ use MessagePack\Packer;
  *   - If the class is not in the allowed list, doesn't exist, or cannot be
  *     instantiated (abstract or internal final), an UnpackingFailedException
  *     is thrown
- *   - Errors raised while assigning properties (type mismatches, invalid
- *     property names, ...) are rethrown as UnpackingFailedException
+ *   - Unknown or non-public properties, and errors raised while assigning
+ *     properties (type mismatches, ...), throw UnpackingFailedException
  *   - Exceptions thrown by user-defined __serialize()/__unserialize() hooks
  *     propagate unchanged
  *   - Objects nested inside objects are limited to 128 levels, the same limit
@@ -272,15 +272,31 @@ final class ObjectExtension implements Extension
             throw new UnpackingFailedException(\sprintf('Class "%s" cannot be instantiated', $className));
         }
 
-        $hydrator = \method_exists($className, '__unserialize') ? null : \Closure::bind(
-            static function (object $obj, array $data) : void {
-                foreach ($data as $key => $val) {
-                    $obj->{$key} = $val;
+        $hydrator = null;
+        if (!\method_exists($className, '__unserialize')) {
+            $props = null;
+            if (!$ref->isSubclassOf(\stdClass::class)) {
+                $props = [];
+                foreach ($ref->getProperties(\ReflectionProperty::IS_PUBLIC) as $prop) {
+                    if (!$prop->isStatic()) {
+                        $props[$prop->name] = true;
+                    }
                 }
-            },
-            null,
-            $className,
-        );
+            }
+
+            $hydrator = \Closure::bind(
+                static function (object $obj, array $data) use ($className, $props) : void {
+                    foreach ($data as $key => $val) {
+                        if (null !== $props && !isset($props[$key])) {
+                            throw new UnpackingFailedException(\sprintf('Property "%s::$%s" does not exist or is not public', $className, $key));
+                        }
+                        $obj->{$key} = $val;
+                    }
+                },
+                null,
+                $className,
+            );
+        }
 
         return $this->unpackCache[$className] = [self::KIND_CLASS, $ref, $hydrator];
     }
