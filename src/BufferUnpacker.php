@@ -44,7 +44,7 @@ class BufferUnpacker
      */
     public function __construct(string $buffer = '', $options = null, array $extensions = [])
     {
-        if (\is_null($options)) {
+        if (null === $options) {
             $options = UnpackOptions::fromDefaults();
         } elseif (!$options instanceof UnpackOptions) {
             $options = UnpackOptions::fromBitmask($options);

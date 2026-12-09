@@ -14,6 +14,7 @@ namespace MessagePack\Tests\Unit\Type;
 use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
 use MessagePack\Type\Ext;
+use MessagePack\TypeTransformer\CanBePackedTransformer;
 use PHPUnit\Framework\TestCase;
 
 final class ExtTest extends TestCase
@@ -32,7 +33,7 @@ final class ExtTest extends TestCase
     {
         $type = 3;
         $data = "\xaa";
-        $packer = new Packer();
+        $packer = new Packer(null, [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Ext($type, $data));
         $unpacked = (new BufferUnpacker($packed))->unpack();

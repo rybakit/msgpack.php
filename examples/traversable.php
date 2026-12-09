@@ -17,10 +17,10 @@ require __DIR__.'/autoload.php';
 
 $extension = new TraversableExtension(1);
 
-$packer = new Packer(null, [$extension]);
+$packer = new Packer(transformers: [$extension]);
 $packed = $packer->pack(new ArrayIterator(range(1, 5)));
 
-$unpacker = new BufferUnpacker($packed, null, [$extension]);
+$unpacker = new BufferUnpacker($packed, extensions: [$extension]);
 
 foreach ($unpacker->unpack() as $value) {
     echo "$value\n";

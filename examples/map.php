@@ -11,10 +11,11 @@
 
 use MessagePack\Packer;
 use MessagePack\Type\Map;
+use MessagePack\TypeTransformer\CanBePackedTransformer;
 
 require __DIR__.'/autoload.php';
 
-$packer = new Packer();
+$packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
 $packedMap = $packer->pack(new Map([1, 2, 3]));
 $packedArray = $packer->pack([1, 2, 3]);

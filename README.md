@@ -31,6 +31,7 @@ A pure PHP implementation of the [MessagePack](https://msgpack.org/) serializati
    * [Extensions](#extensions)
      * [Timestamp](#timestamp)
      * [Application-specific extensions](#application-specific-extensions)
+     * [Objects](#objects)
  * [Exceptions](#exceptions)
  * [Tests](#tests)
     * [Fuzzing](#fuzzing)
@@ -64,6 +65,14 @@ or call a static method on the `MessagePack` class:
 
 ```php
 $packed = MessagePack::pack($value);
+```
+
+A bare `new Packer()` has nothing registered. `MessagePack::pack()` uses a packer with the built-in extensions and
+transformers (currently `TimestampExtension` and `CanBePackedTransformer`), and you can get such a packer to keep
+configuring it with `MessagePack::packer()`:
+
+```php
+$packer = MessagePack::packer($options)->extendWith($myExtension);
 ```
 
 In the examples above, the `pack()` method automatically packs a value depending on its type. However, not all PHP types
@@ -160,6 +169,9 @@ or call a static method on the `MessagePack` class:
 ```php
 $value = MessagePack::unpack($packed);
 ```
+
+Similarly, `MessagePack::unpacker()` returns an unpacker with the built-in extensions registered
+(currently `TimestampExtension`), ready to be extended with `extendWith()`.
 
 Unpacking allows up to 128 nested arrays or maps by default. Pass a different maximum depth to `unpack()`,
 `tryUnpack()`, `unpackArray()`, or `unpackMap()` when the input requires a different limit:
@@ -281,14 +293,20 @@ on your use case. Let's take a look at them.
 If you need to *serialize* an instance of one of your classes into one of the basic MessagePack types, the best way 
 to do this is to implement the [CanBePacked](src/CanBePacked.php) interface in the class. A good example of such 
 a class is the `Map` type class that comes with the library. This type is useful when you want to explicitly specify 
-that a given PHP array should be packed as a MessagePack map without triggering an automatic type detection routine:
+that a given PHP array should be packed as a MessagePack map without triggering an automatic type detection routine.
+To pack such objects, register `CanBePackedTransformer` in the packer:
 
 ```php
-$packer = new Packer();
+$packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
 $packedMap = $packer->pack(new Map([1, 2, 3]));
 $packedArray = $packer->pack([1, 2, 3]);
 ```
+
+> *`MessagePack::pack()` and `MessagePack::packer()` register `CanBePackedTransformer` for you. A bare `new Packer()`
+> does not, so it cannot pack `CanBePacked` values, including the `Ext` objects that an unpacker returns for unknown
+> extension types. Transformers are consulted in registration order, so if you combine it with a catch-all extension
+> such as [`ObjectExtension`](#objects), register `CanBePackedTransformer` first.*
 
 > *More type examples can be found in the [src/Type](src/Type) directory.*
 
@@ -304,7 +322,7 @@ it must first be registered in the packer. Here is an example of how to serializ
 the MessagePack `bin` format type using one of the supplied transformers, `StreamTransformer`:
 
 ```php
-$packer = new Packer(null, [new StreamTransformer()]);
+$packer = new Packer(transformers: [new StreamTransformer()]);
 
 $packedBin = $packer->pack(fopen('/path/to/file', 'r+'));
 ```
@@ -332,11 +350,8 @@ for handling `Timestamp` objects, which represent the number of seconds and an o
 ```php
 $timestampExtension = new TimestampExtension();
 
-$packer = new Packer();
-$packer = $packer->extendWith($timestampExtension);
-
-$unpacker = new BufferUnpacker();
-$unpacker = $unpacker->extendWith($timestampExtension);
+$packer = (new Packer())->extendWith($timestampExtension);
+$unpacker = (new BufferUnpacker())->extendWith($timestampExtension);
 
 $packedTimestamp = $packer->pack(Timestamp::now());
 $timestamp = $unpacker->reset($packedTimestamp)->unpack();
@@ -357,6 +372,52 @@ $timestamp = MessagePack::unpack($packedTimestamp);
 In addition, the format can be extended with your own types. For example, to make the built-in PHP `DateTime` objects 
 first-class citizens in your code, you can create a corresponding extension, as shown in the [example](examples/MessagePack/DateTimeExtension.php).
 Please note that custom extensions must be registered with a unique extension ID (an integer from `0` to `127`).
+
+###### Objects
+
+The library also provides `ObjectExtension` for round-trip serialization of PHP objects and enums:
+
+```php
+$objectExtension = new ObjectExtension(1, [MyDto::class]);
+
+$packer = (new Packer())->extendWith($objectExtension);
+$unpacker = (new BufferUnpacker())->extendWith($objectExtension);
+
+$packed = $packer->pack(new MyDto('Alice'));
+$dto = $unpacker->reset($packed)->unpack();
+```
+
+Data is taken from `__serialize()` if the class defines it (and handed back to `__unserialize()` when unpacking),
+otherwise from the object's public properties. **Private and protected properties are not serialized unless the class
+defines `__serialize()` and `__unserialize()`.** Constructors are not called when unpacking, and properties missing
+from the payload keep their default values.
+
+**Security.** By default, only `stdClass` can be unpacked. Pass the classes and enums you expect as the second
+constructor argument. Use `ObjectExtension::allowAll()` for trusted payloads only, since instantiating arbitrary
+classes from untrusted input enables PHP object injection.
+
+**Errors.** `PackingFailedException` is thrown when packing unsupported objects (closures, generators, anonymous
+classes) and objects nested more than 128 levels deep, which includes cyclic references. When unpacking,
+`UnpackingFailedException` is thrown for a class that is not allowed, does not exist or cannot be instantiated,
+for a value that cannot be assigned to a property, and for objects nested more than 128 levels deep.
+Exceptions thrown by your own `__serialize()` and `__unserialize()` methods are not wrapped.
+
+**Limitations.**
+
+ * The payload contains PHP class names, so it can only be read back by PHP code, and renaming or moving a class
+   or an enum case breaks previously stored data.
+ * `__sleep()`, `__wakeup()` and `Serializable` are ignored; use `__serialize()` and `__unserialize()` instead.
+ * Objects are packed as trees: a cyclic reference hits the nesting limit and throws, and an object referenced
+   twice is unpacked as two separate instances.
+ * The nesting limit for objects is fixed at 128, and the `$maxDepth` argument of `unpack()` does not apply
+   inside an object: arrays and maps within it use the default limit of 128.
+
+**Registration order.** `ObjectExtension` accepts any object, so register it after more specific extensions
+(for example, `TimestampExtension`) and after `CanBePackedTransformer`; otherwise it packs `Bin`, `Map`, `Ext` and
+your own `CanBePacked` types as objects. Starting from `MessagePack::packer()` and appending `ObjectExtension` with
+`extendWith()` gives the right order.
+
+> *See [examples/object.php](examples/object.php) for a runnable example.*
 
 > *More extension examples can be found in the [examples/MessagePack](examples/MessagePack) directory.*
 

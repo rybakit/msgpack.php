@@ -26,8 +26,8 @@ for ($i = 1; $i <= 100; ++$i) {
 }
 
 $extension = new StructListExtension(3);
-$packer = new Packer(null, [$extension]);
-$unpacker = new BufferUnpacker('', null, [$extension]);
+$packer = new Packer(transformers: [$extension]);
+$unpacker = new BufferUnpacker(extensions: [$extension]);
 
 $packedList = $packer->pack($profiles);
 $packedStructList = $packer->pack(new StructList($profiles));

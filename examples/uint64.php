@@ -12,6 +12,7 @@
 use App\MessagePack\Uint64;
 use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
+use MessagePack\TypeTransformer\CanBePackedTransformer;
 use MessagePack\UnpackOptions;
 
 require __DIR__.'/autoload.php';
@@ -21,7 +22,7 @@ if (!extension_loaded('gmp')) {
     exit(1);
 }
 
-$packer = new Packer();
+$packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
 $uint64 = new Uint64('18446744073709551615');
 $packed = $packer->pack($uint64);

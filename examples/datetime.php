@@ -20,10 +20,10 @@ $date = (new \DateTimeImmutable('2019-01-16', new \DateTimeZone('Europe/Minsk'))
 
 $extension = new DateTimeExtension(2);
 
-$packer = new Packer(null, [$extension]);
+$packer = new Packer(transformers: [$extension]);
 $packed = $packer->pack($date);
 
-$unpacker = new BufferUnpacker($packed, null, [$extension]);
+$unpacker = new BufferUnpacker($packed, extensions: [$extension]);
 $unpacked = $unpacker->unpack();
 
 printf("Original: %s\n", $date->format('Y-m-d\TH:i:s.uP'));
