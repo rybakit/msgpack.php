@@ -274,28 +274,31 @@ final class ObjectExtension implements Extension
 
         $hydrator = null;
         if (!\method_exists($className, '__unserialize')) {
-            $props = null;
-            if (!$ref->isSubclassOf(\stdClass::class)) {
+            if ($ref->isSubclassOf(\stdClass::class)) {
+                $fn = static function (object $obj, array $data) : void {
+                    foreach ($data as $key => $val) {
+                        $obj->{$key} = $val;
+                    }
+                };
+            } else {
                 $props = [];
                 foreach ($ref->getProperties(\ReflectionProperty::IS_PUBLIC) as $prop) {
                     if (!$prop->isStatic()) {
                         $props[$prop->name] = true;
                     }
                 }
-            }
 
-            $hydrator = \Closure::bind(
-                static function (object $obj, array $data) use ($className, $props) : void {
+                $fn = static function (object $obj, array $data) use ($className, $props) : void {
                     foreach ($data as $key => $val) {
-                        if (null !== $props && !isset($props[$key])) {
+                        if (!isset($props[$key])) {
                             throw new UnpackingFailedException(\sprintf('Property "%s::$%s" does not exist or is not public', $className, $key));
                         }
                         $obj->{$key} = $val;
                     }
-                },
-                null,
-                $className,
-            );
+                };
+            }
+
+            $hydrator = \Closure::bind($fn, null, $className);
         }
 
         return $this->unpackCache[$className] = [self::KIND_CLASS, $ref, $hydrator];
