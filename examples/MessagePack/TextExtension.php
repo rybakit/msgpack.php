@@ -66,7 +66,7 @@ final class TextExtension implements Extension
      * @return string|false
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
         $compressed = $unpacker->read($extLength);
         $context = \inflate_init(\ZLIB_ENCODING_GZIP);

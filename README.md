@@ -410,8 +410,8 @@ Exceptions thrown by your own `__serialize()` and `__unserialize()` methods are 
  * `__sleep()`, `__wakeup()` and `Serializable` are ignored; use `__serialize()` and `__unserialize()` instead.
  * Objects are packed as trees: a cyclic reference hits the nesting limit and throws, and an object referenced
    twice is unpacked as two separate instances.
- * The nesting limit for objects is fixed at 128, and the `$maxDepth` argument of `unpack()` does not apply
-   inside an object: arrays and maps within it use the default limit of 128.
+ * Objects share `unpack()`'s `$maxDepth` budget (128 by default) with arrays and maps, while packing objects is
+   capped at 128 levels.
 
 **Registration order.** `ObjectExtension` accepts any object, so register it after more specific extensions
 (for example, `TimestampExtension`) and after `CanBePackedTransformer`; otherwise it packs `Bin`, `Map`, `Ext` and

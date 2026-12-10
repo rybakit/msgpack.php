@@ -53,7 +53,7 @@ final class TimestampExtension implements Extension
      * @return Timestamp
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
         if (4 === $extLength) {
             $data = $unpacker->read(4);

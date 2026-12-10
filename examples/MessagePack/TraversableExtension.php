@@ -57,12 +57,12 @@ final class TraversableExtension implements Extension
      * @return \Generator
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
         $size = $unpacker->unpackArrayHeader();
 
         while ($size--) {
-            yield $unpacker->unpack();
+            yield $unpacker->unpack($maxDepth - 1);
         }
     }
 }
