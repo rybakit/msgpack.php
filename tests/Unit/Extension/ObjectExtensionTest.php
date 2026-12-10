@@ -525,6 +525,64 @@ final class ObjectExtensionTest extends TestCase
         $this->unpacker->reset($this->nestedStdClasses(self::MAX_OBJECT_DEPTH))->unpack();
     }
 
+    public function testInterleavedObjectAndArrayNestingBeyondLimitThrows() : void
+    {
+        // Outer stdClass (1) -> 127 nested 1-element arrays -> inner stdClass (129)
+        $inner = $this->nestedStdClasses(0);
+        $wrapped = \str_repeat("\x91", self::MAX_OBJECT_DEPTH - 1).$inner;
+        $payload = $this->packer->packExt(
+            self::EXT_TYPE,
+            $this->packer->packStr('')."\x81".$this->packer->packStr('c').$wrapped,
+        );
+
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Maximum nesting depth exceeded');
+
+        $this->unpacker->reset($payload)->unpack();
+    }
+
+    public function testCustomMaxDepthAppliesInsideObjects() : void
+    {
+        $twoObjects = $this->nestedStdClasses(1);
+        $threeObjects = $this->nestedStdClasses(2);
+
+        self::assertSame(2, self::chainLength($this->unpacker->reset($twoObjects)->unpack(2)));
+
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Maximum nesting depth exceeded');
+
+        $this->unpacker->reset($threeObjects)->unpack(2);
+    }
+
+    /**
+     * @dataProvider provideMalformedExtLengthPayloads
+     */
+    public function testMalformedExtLengthThrows(string $payload) : void
+    {
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Malformed object extension payload');
+
+        $this->unpacker->reset($payload)->unpack();
+    }
+
+    public static function provideMalformedExtLengthPayloads() : iterable
+    {
+        // fixext 1 with empty class name only (missing map)
+        yield 'truncated inside ext' => ["\xd4\x02\xa0"];
+        // ext8 length 2 with empty class name + 1-element map header, followed by extra byte
+        yield 'spills past extLength' => ["\xc7\x02\x02\xa0\x81\x01"];
+        // ext8 length 3 with empty class name + empty map (2 bytes) + 1 trailing byte
+        yield 'trailing byte inside ext' => ["\xc7\x03\x02\xa0\x80\x00"];
+    }
+
+    public function testTryUnpackDoesNotSwallowTruncatedExtPayload() : void
+    {
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Malformed object extension payload');
+
+        $this->unpacker->reset("\xd4\x02\xa0")->tryUnpack();
+    }
+
     public function testDepthCounterIsResetAfterEveryKindOfFailure() : void
     {
         $failing = [

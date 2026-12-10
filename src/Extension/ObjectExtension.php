@@ -12,6 +12,7 @@
 namespace MessagePack\Extension;
 
 use MessagePack\BufferUnpacker;
+use MessagePack\Exception\InsufficientDataException;
 use MessagePack\Exception\PackingFailedException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension;
@@ -63,14 +64,10 @@ use MessagePack\Packer;
 final class ObjectExtension implements Extension
 {
     /**
-     * Maximum number of objects nested inside each other, in both directions.
+     * Maximum number of objects nested inside each other when packing.
      *
-     * On unpack: BufferUnpacker does not pass its remaining depth to extensions, and
-     * the unpackMap() call in unpackExt() starts from a fresh budget, so nesting of
-     * objects inside objects is bounded here. Mirrors BufferUnpacker's default.
-     *
-     * On pack: stops cyclic references, and makes sure that everything that can be
-     * packed can also be unpacked again.
+     * Stops cyclic references, and mirrors BufferUnpacker's default depth limit
+     * so that every object nesting that can be packed can also be unpacked again.
      */
     private const MAX_DEPTH = 128;
 
@@ -88,7 +85,6 @@ final class ObjectExtension implements Extension
     /** @var array<string, int>|null */
     private ?array $allowedClasses;
 
-    private int $depth = 0;
     private int $packDepth = 0;
 
     /** @var array<string, self::PACK_*> */
@@ -195,13 +191,9 @@ final class ObjectExtension implements Extension
      * @return object
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
-        if ($this->depth >= self::MAX_DEPTH) {
-            throw UnpackingFailedException::maximumNestingDepthExceeded();
-        }
-
-        ++$this->depth;
+        $startRemaining = $unpacker->getRemainingCount();
 
         try {
             $className = $unpacker->unpackStr();
@@ -210,35 +202,37 @@ final class ObjectExtension implements Extension
             if (self::KIND_CLASS === $entry[0]) {
                 [, $ref, $hydrator] = $entry;
 
-                $data = $unpacker->unpackMap();
+                $data = $unpacker->unpackMap($maxDepth);
                 $obj = $ref->newInstanceWithoutConstructor();
 
                 if (null === $hydrator) {
                     $obj->__unserialize($data);
-
-                    return $obj;
+                    $result = $obj;
+                } else {
+                    try {
+                        $hydrator($obj, $data);
+                    } catch (\Error $e) {
+                        throw new UnpackingFailedException(\sprintf('Unable to hydrate "%s": %s', $className, $e->getMessage()), 0, $e);
+                    }
+                    $result = $obj;
                 }
-
-                try {
-                    $hydrator($obj, $data);
-
-                    return $obj;
-                } catch (\Error $e) {
-                    throw new UnpackingFailedException(\sprintf('Unable to hydrate "%s": %s', $className, $e->getMessage()), 0, $e);
-                }
+            } elseif (self::KIND_STD === $entry[0]) {
+                $result = (object) $unpacker->unpackMap($maxDepth);
+            } else {
+                $caseName = $unpacker->unpackStr();
+                $result = $entry[1][$caseName] ??
+                    throw new UnpackingFailedException(\sprintf('Enum case "%s::%s" does not exist', $className, $caseName));
             }
-
-            if (self::KIND_STD === $entry[0]) {
-                return (object) $unpacker->unpackMap();
-            }
-
-            $caseName = $unpacker->unpackStr();
-
-            return $entry[1][$caseName] ??
-                throw new UnpackingFailedException(\sprintf('Enum case "%s::%s" does not exist', $className, $caseName));
-        } finally {
-            --$this->depth;
+        } catch (InsufficientDataException $e) {
+            throw new UnpackingFailedException('Malformed object extension payload: unexpected end of data', 0, $e);
         }
+
+        $consumed = $startRemaining - $unpacker->getRemainingCount();
+        if ($consumed !== $extLength) {
+            throw new UnpackingFailedException(\sprintf('Malformed object extension payload: expected %d bytes, consumed %d', $extLength, $consumed));
+        }
+
+        return $result;
     }
 
     /**
