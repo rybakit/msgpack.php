@@ -588,12 +588,18 @@ class BufferUnpacker
      */
     private function unpackUint16()
     {
-        if (!isset($this->buffer[$this->offset + 1])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 1])) {
             throw new InsufficientDataException();
         }
 
-        return \ord($this->buffer[$this->offset++]) << 8
-            | \ord($this->buffer[$this->offset++]);
+        $num = \ord($buffer[$offset]) << 8
+            | \ord($buffer[$offset + 1]);
+        $this->offset = $offset + 2;
+
+        return $num;
     }
 
     /**
@@ -601,14 +607,20 @@ class BufferUnpacker
      */
     private function unpackUint32()
     {
-        if (!isset($this->buffer[$this->offset + 3])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 3])) {
             throw new InsufficientDataException();
         }
 
-        return \ord($this->buffer[$this->offset++]) << 24
-            | \ord($this->buffer[$this->offset++]) << 16
-            | \ord($this->buffer[$this->offset++]) << 8
-            | \ord($this->buffer[$this->offset++]);
+        $num = \ord($buffer[$offset]) << 24
+            | \ord($buffer[$offset + 1]) << 16
+            | \ord($buffer[$offset + 2]) << 8
+            | \ord($buffer[$offset + 3]);
+        $this->offset = $offset + 4;
+
+        return $num;
     }
 
     /**
@@ -616,13 +628,16 @@ class BufferUnpacker
      */
     private function unpackUint64()
     {
-        if (!isset($this->buffer[$this->offset + 7])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 7])) {
             throw new InsufficientDataException();
         }
 
         /** @psalm-suppress PossiblyInvalidArrayAccess */
-        $num = \unpack('J', $this->buffer, $this->offset)[1];
-        $this->offset += 8;
+        $num = \unpack('J', $buffer, $offset)[1];
+        $this->offset = $offset + 8;
 
         if ($num >= 0) {
             return $num;
@@ -631,7 +646,7 @@ class BufferUnpacker
             return Decimal::valueOf(\sprintf('%u', $num));
         }
         if ($this->isBigIntAsGmp) {
-            return \gmp_import(\substr($this->buffer, $this->offset - 8, 8));
+            return \gmp_import(\substr($buffer, $offset, 8));
         }
 
         return \sprintf('%u', $num);
@@ -642,13 +657,16 @@ class BufferUnpacker
      */
     private function unpackUint64MapKey()
     {
-        if (!isset($this->buffer[$this->offset + 7])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 7])) {
             throw new InsufficientDataException();
         }
 
         /** @psalm-suppress PossiblyInvalidArrayAccess */
-        $num = \unpack('J', $this->buffer, $this->offset)[1];
-        $this->offset += 8;
+        $num = \unpack('J', $buffer, $offset)[1];
+        $this->offset = $offset + 8;
 
         return $num >= 0 ? $num : \sprintf('%u', $num);
     }
@@ -673,13 +691,16 @@ class BufferUnpacker
      */
     private function unpackInt16()
     {
-        if (!isset($this->buffer[$this->offset + 1])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 1])) {
             throw new InsufficientDataException();
         }
 
-        $num = \ord($this->buffer[$this->offset]) << 8
-            | \ord($this->buffer[++$this->offset]);
-        ++$this->offset;
+        $num = \ord($buffer[$offset]) << 8
+            | \ord($buffer[$offset + 1]);
+        $this->offset = $offset + 2;
 
         return $num > 0x7fff ? $num - 0x10000 : $num;
     }
@@ -689,15 +710,18 @@ class BufferUnpacker
      */
     private function unpackInt32()
     {
-        if (!isset($this->buffer[$this->offset + 3])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 3])) {
             throw new InsufficientDataException();
         }
 
-        $num = \ord($this->buffer[$this->offset]) << 24
-            | \ord($this->buffer[++$this->offset]) << 16
-            | \ord($this->buffer[++$this->offset]) << 8
-            | \ord($this->buffer[++$this->offset]);
-        ++$this->offset;
+        $num = \ord($buffer[$offset]) << 24
+            | \ord($buffer[$offset + 1]) << 16
+            | \ord($buffer[$offset + 2]) << 8
+            | \ord($buffer[$offset + 3]);
+        $this->offset = $offset + 4;
 
         return $num > 0x7fffffff ? $num - 0x100000000 : $num;
     }
@@ -707,13 +731,16 @@ class BufferUnpacker
      */
     private function unpackInt64()
     {
-        if (!isset($this->buffer[$this->offset + 7])) {
+        $buffer = $this->buffer;
+        $offset = $this->offset;
+
+        if (!isset($buffer[$offset + 7])) {
             throw new InsufficientDataException();
         }
 
         /** @psalm-suppress PossiblyInvalidArrayAccess */
-        $num = \unpack('J', $this->buffer, $this->offset)[1];
-        $this->offset += 8;
+        $num = \unpack('J', $buffer, $offset)[1];
+        $this->offset = $offset + 8;
 
         return $num;
     }
