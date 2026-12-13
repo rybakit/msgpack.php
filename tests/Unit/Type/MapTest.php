@@ -11,10 +11,10 @@
 
 namespace MessagePack\Tests\Unit\Type;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
 use MessagePack\Type\Map;
 use MessagePack\TypeTransformer\CanBePackedTransformer;
+use MessagePack\Unpacker;
 use PHPUnit\Framework\TestCase;
 
 final class MapTest extends TestCase
@@ -33,7 +33,7 @@ final class MapTest extends TestCase
         $packer = new Packer(null, [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Map($raw));
-        $unpacked = (new BufferUnpacker($packed))->unpack();
+        $unpacked = (new Unpacker($packed))->unpack();
 
         self::assertSame($raw, $unpacked);
     }

@@ -11,10 +11,10 @@
 
 namespace MessagePack\Tests\Unit\Type;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
 use MessagePack\Type\Bin;
 use MessagePack\TypeTransformer\CanBePackedTransformer;
+use MessagePack\Unpacker;
 use PHPUnit\Framework\TestCase;
 
 final class BinTest extends TestCase
@@ -33,7 +33,7 @@ final class BinTest extends TestCase
         $packer = new Packer(null, [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Bin($data));
-        $unpacked = (new BufferUnpacker($packed))->unpack();
+        $unpacked = (new Unpacker($packed))->unpack();
 
         self::assertSame($data, $unpacked);
     }

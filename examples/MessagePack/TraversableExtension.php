@@ -11,10 +11,10 @@
 
 namespace App\MessagePack;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 final class TraversableExtension implements Extension
 {
@@ -58,7 +58,7 @@ final class TraversableExtension implements Extension
      * @return \Generator
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
+    public function unpackExt(Unpacker $unpacker, int $extLength, int $maxDepth)
     {
         if ($maxDepth <= 0) {
             throw UnpackingFailedException::maximumNestingDepthExceeded();
@@ -70,7 +70,7 @@ final class TraversableExtension implements Extension
     /**
      * @return \Generator
      */
-    private function unpackItems(BufferUnpacker $unpacker, int $maxDepth) : \Generator
+    private function unpackItems(Unpacker $unpacker, int $maxDepth) : \Generator
     {
         $size = $unpacker->unpackArrayHeader();
 

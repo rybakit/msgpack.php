@@ -21,10 +21,10 @@ use MessagePack\Tests\Perf\Benchmark\PausableBenchmark;
 use MessagePack\Tests\Perf\Filter\ListFilter;
 use MessagePack\Tests\Perf\Filter\RegexFilter;
 use MessagePack\Tests\Perf\Runner;
-use MessagePack\Tests\Perf\Target\BufferUnpackerTarget;
 use MessagePack\Tests\Perf\Target\PackerTarget;
 use MessagePack\Tests\Perf\Target\PeclFunctionPackTarget;
 use MessagePack\Tests\Perf\Target\PeclFunctionUnpackTarget;
+use MessagePack\Tests\Perf\Target\UnpackerTarget;
 
 require __DIR__.'/../vendor/autoload.php';
 
@@ -85,7 +85,7 @@ $targetFactories = [
     'pecl_u' => static function () { return new PeclFunctionUnpackTarget(); },
     'pure_p' => static function () { return new PackerTarget('Packer'); },
     'pure_pdsb' => static function () { return new PackerTarget('Packer (detect_str_bin)', new Packer(PackOptions::DETECT_STR_BIN)); },
-    'pure_u' => static function () { return new BufferUnpackerTarget('BufferUnpacker'); },
+    'pure_u' => static function () { return new UnpackerTarget('Unpacker'); },
 ];
 
 $targets = [];

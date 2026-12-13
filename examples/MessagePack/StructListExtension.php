@@ -11,9 +11,9 @@
 
 namespace App\MessagePack;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Extension;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 final class StructListExtension implements Extension
 {
@@ -71,7 +71,7 @@ final class StructListExtension implements Extension
      * @return array<int, array<array-key, mixed>>
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
+    public function unpackExt(Unpacker $unpacker, int $extLength, int $maxDepth)
     {
         $keys = $unpacker->unpackArray($maxDepth);
         $size = $unpacker->unpackArrayHeader();

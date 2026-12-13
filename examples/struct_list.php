@@ -11,8 +11,8 @@
 
 use App\MessagePack\StructList;
 use App\MessagePack\StructListExtension;
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 require __DIR__.'/autoload.php';
 
@@ -27,13 +27,13 @@ for ($i = 1; $i <= 100; ++$i) {
 
 $extension = new StructListExtension(3);
 $packer = new Packer(transformers: [$extension]);
-$unpacker = new BufferUnpacker(extensions: [$extension]);
+$unpacker = new Unpacker(extensions: [$extension]);
 
 $packedList = $packer->pack($profiles);
 $packedStructList = $packer->pack(new StructList($profiles));
 
-$unpackedList = $unpacker->reset($packedList)->unpack();
-$unpackedStructList = $unpacker->reset($packedStructList)->unpack();
+$unpackedList = $unpacker->unpackFrom($packedList);
+$unpackedStructList = $unpacker->unpackFrom($packedStructList);
 
 if (($unpackedList !== $profiles) || ($unpackedStructList !== $profiles)) {
     exit(1);

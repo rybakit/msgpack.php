@@ -11,9 +11,9 @@
 
 namespace App\MessagePack;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Extension;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 final class DateTimeExtension implements Extension
 {
@@ -48,7 +48,7 @@ final class DateTimeExtension implements Extension
      * @return \DateTimeImmutable|false
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
+    public function unpackExt(Unpacker $unpacker, int $extLength, int $maxDepth)
     {
         return \DateTimeImmutable::createFromFormat('YmdHisue', $unpacker->read($extLength));
     }

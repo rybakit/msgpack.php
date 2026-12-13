@@ -11,19 +11,19 @@
 
 namespace MessagePack\Tests\Perf\Target;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Extension\TimestampExtension;
 use MessagePack\Tests\Perf\Test;
+use MessagePack\Unpacker;
 
-class BufferUnpackerTarget implements Target
+class UnpackerTarget implements Target
 {
     private $name;
-    private $bufferUnpacker;
+    private $unpacker;
 
-    public function __construct(?string $name = null, ?BufferUnpacker $bufferUnpacker = null)
+    public function __construct(?string $name = null, ?Unpacker $unpacker = null)
     {
-        $this->bufferUnpacker = $bufferUnpacker ?: new BufferUnpacker('', null, [new TimestampExtension()]);
-        $this->name = $name ?: get_class($this->bufferUnpacker);
+        $this->unpacker = $unpacker ?: new Unpacker('', null, [new TimestampExtension()]);
+        $this->name = $name ?: get_class($this->unpacker);
     }
 
     public function getName() : string
@@ -37,8 +37,8 @@ class BufferUnpackerTarget implements Target
 
     public function perform(Test $test) : void
     {
-        $this->bufferUnpacker->reset($test->getPacked());
-        $this->bufferUnpacker->unpack();
+        $this->unpacker->reset($test->getPacked());
+        $this->unpacker->unpack();
     }
 
     public function calibrate(Test $test) : void

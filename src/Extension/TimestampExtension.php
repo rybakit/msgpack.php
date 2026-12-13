@@ -11,11 +11,11 @@
 
 namespace MessagePack\Extension;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension;
 use MessagePack\Packer;
 use MessagePack\Type\Timestamp;
+use MessagePack\Unpacker;
 
 final class TimestampExtension implements Extension
 {
@@ -53,7 +53,7 @@ final class TimestampExtension implements Extension
      * @return Timestamp
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
+    public function unpackExt(Unpacker $unpacker, int $extLength, int $maxDepth)
     {
         if (4 === $extLength) {
             $data = $unpacker->read(4);
