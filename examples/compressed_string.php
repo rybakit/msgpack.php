@@ -11,14 +11,14 @@
 
 use App\MessagePack\Text;
 use App\MessagePack\TextExtension;
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 require __DIR__.'/autoload.php';
 
 $extension = new TextExtension(3);
 $packer = new Packer(transformers: [$extension]);
-$unpacker = new BufferUnpacker(extensions: [$extension]);
+$unpacker = new Unpacker(extensions: [$extension]);
 
 $longString = <<<STR
 Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod
@@ -32,8 +32,8 @@ STR;
 $packedString = $packer->pack($longString);
 $packedCompressedString = $packer->pack(new Text($longString));
 
-$unpackedString = $unpacker->reset($packedString)->unpack();
-$unpackedCompressedString = $unpacker->reset($packedCompressedString)->unpack();
+$unpackedString = $unpacker->unpackFrom($packedString);
+$unpackedCompressedString = $unpacker->unpackFrom($packedCompressedString);
 
 if (($unpackedString !== $longString) || ($unpackedCompressedString !== $longString)) {
     exit(1);

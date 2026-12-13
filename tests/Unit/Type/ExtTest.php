@@ -11,10 +11,10 @@
 
 namespace MessagePack\Tests\Unit\Type;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
 use MessagePack\Type\Ext;
 use MessagePack\TypeTransformer\CanBePackedTransformer;
+use MessagePack\Unpacker;
 use PHPUnit\Framework\TestCase;
 
 final class ExtTest extends TestCase
@@ -36,7 +36,7 @@ final class ExtTest extends TestCase
         $packer = new Packer(null, [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Ext($type, $data));
-        $unpacked = (new BufferUnpacker($packed))->unpack();
+        $unpacked = (new Unpacker($packed))->unpack();
 
         self::assertInstanceOf(Ext::class, $unpacked);
         self::assertSame($type, $unpacked->type);

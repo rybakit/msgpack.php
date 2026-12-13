@@ -12,7 +12,6 @@
 namespace MessagePack\Tests\Unit;
 
 use Decimal\Decimal;
-use MessagePack\BufferUnpacker;
 use MessagePack\Exception\InsufficientDataException;
 use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\UnpackingFailedException;
@@ -20,19 +19,20 @@ use MessagePack\Extension;
 use MessagePack\Extension\TimestampExtension;
 use MessagePack\Tests\DataProvider;
 use MessagePack\Type\Ext;
+use MessagePack\Unpacker;
 use MessagePack\UnpackOptions;
 use PHPUnit\Framework\TestCase;
 
-final class BufferUnpackerTest extends TestCase
+final class UnpackerTest extends TestCase
 {
     /**
-     * @var BufferUnpacker
+     * @var Unpacker
      */
     private $unpacker;
 
     protected function setUp() : void
     {
-        $this->unpacker = new BufferUnpacker('', null, [new TimestampExtension()]);
+        $this->unpacker = new Unpacker('', null, [new TimestampExtension()]);
     }
 
     /**
@@ -161,14 +161,14 @@ final class BufferUnpackerTest extends TestCase
 
     public function testUnpackBigIntDefaultMode() : void
     {
-        $unpacker = new BufferUnpacker("\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff");
+        $unpacker = new Unpacker("\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff");
 
         self::assertSame('18446744073709551615', $unpacker->unpack());
     }
 
     public function testUnpackBigIntAsStr() : void
     {
-        $unpacker = new BufferUnpacker(
+        $unpacker = new Unpacker(
             "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff",
             UnpackOptions::BIGINT_AS_STR
         );
@@ -181,7 +181,7 @@ final class BufferUnpackerTest extends TestCase
      */
     public function testUnpackBigIntAsGmp() : void
     {
-        $unpacker = new BufferUnpacker(
+        $unpacker = new Unpacker(
             "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff",
             UnpackOptions::BIGINT_AS_GMP
         );
@@ -197,7 +197,7 @@ final class BufferUnpackerTest extends TestCase
      */
     public function testUnpackBigIntAsDec() : void
     {
-        $unpacker = new BufferUnpacker(
+        $unpacker = new Unpacker(
             "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff",
             UnpackOptions::BIGINT_AS_DEC
         );
@@ -222,6 +222,26 @@ final class BufferUnpackerTest extends TestCase
         $this->unpacker->append("\xc2")->reset("\xc3");
 
         self::assertTrue($this->unpacker->unpack());
+    }
+
+    public function testUnpackFromReplacesBufferAndResetsOffset() : void
+    {
+        $this->unpacker->append("\xc2\xc3");
+        self::assertFalse($this->unpacker->unpack());
+
+        self::assertTrue($this->unpacker->unpackFrom("\xc3\xc2"));
+        self::assertSame(1, $this->unpacker->getRemainingCount());
+        self::assertFalse($this->unpacker->unpack());
+    }
+
+    public function testUnpackFromHonorsMaximumNestingDepth() : void
+    {
+        self::assertSame([[1]], $this->unpacker->unpackFrom("\x91\x91\x01", 2));
+
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Maximum nesting depth exceeded');
+
+        $this->unpacker->unpackFrom("\x91\x91\x01", 1);
     }
 
     public function testSeek() : void
@@ -397,7 +417,7 @@ final class BufferUnpackerTest extends TestCase
      */
     public function testConstructorSetsOptions($options) : void
     {
-        new BufferUnpacker('', $options);
+        new Unpacker('', $options);
     }
 
     public static function provideOptionsData() : array
@@ -419,7 +439,7 @@ final class BufferUnpackerTest extends TestCase
         $this->expectException(InvalidOptionException::class);
         $this->expectExceptionMessageMatches('/Invalid option .+?, use .+?/');
 
-        new BufferUnpacker('', $options);
+        new Unpacker('', $options);
     }
 
     public static function provideInvalidOptionsData() : array
@@ -440,10 +460,10 @@ final class BufferUnpackerTest extends TestCase
         $transformer = $this->createMock(Extension::class);
         $transformer->method('getType')->willReturn($type);
         $transformer->expects(self::once())->method('unpackExt')
-            ->with(self::isInstanceOf(BufferUnpacker::class), 1, 128)
+            ->with(self::isInstanceOf(Unpacker::class), 1, 128)
             ->willReturn($obj);
 
-        $unpacker = new BufferUnpacker('', null, [$transformer]);
+        $unpacker = new Unpacker('', null, [$transformer]);
 
         self::assertSame($obj, $unpacker->reset("\xd4\x05\x01")->unpack());
     }
@@ -459,13 +479,13 @@ final class BufferUnpackerTest extends TestCase
         $extension1 = $this->createMock(Extension::class);
         $extension1->method('getType')->willReturn($type1);
         $extension1->expects(self::once())->method('unpackExt')
-            ->with(self::isInstanceOf(BufferUnpacker::class), 1, 128)
+            ->with(self::isInstanceOf(Unpacker::class), 1, 128)
             ->willReturn($obj1);
 
         $extension2 = $this->createMock(Extension::class);
         $extension2->method('getType')->willReturn($type2);
         $extension2->expects(self::once())->method('unpackExt')
-            ->with(self::isInstanceOf(BufferUnpacker::class), 1, 128)
+            ->with(self::isInstanceOf(Unpacker::class), 1, 128)
             ->willReturn($obj2);
 
         $unpacker = $this->unpacker->extendWith($extension1, $extension2);
@@ -746,7 +766,7 @@ final class BufferUnpackerTest extends TestCase
             UnpackOptions::BIGINT_AS_GMP,
             UnpackOptions::BIGINT_AS_DEC,
         ] as $bigIntMode) {
-            $unpacker = new BufferUnpacker($packedMap, $bigIntMode);
+            $unpacker = new Unpacker($packedMap, $bigIntMode);
             $unpacked = $unpacker->unpack();
 
             self::assertSame(['18446744073709551615' => 1], $unpacked);

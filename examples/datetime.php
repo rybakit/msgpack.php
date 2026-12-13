@@ -10,8 +10,8 @@
  */
 
 use App\MessagePack\DateTimeExtension;
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 require __DIR__.'/autoload.php';
 
@@ -23,7 +23,7 @@ $extension = new DateTimeExtension(2);
 $packer = new Packer(transformers: [$extension]);
 $packed = $packer->pack($date);
 
-$unpacker = new BufferUnpacker($packed, extensions: [$extension]);
+$unpacker = new Unpacker($packed, extensions: [$extension]);
 $unpacked = $unpacker->unpack();
 
 printf("Original: %s\n", $date->format('Y-m-d\TH:i:s.uP'));

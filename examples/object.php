@@ -9,19 +9,19 @@
  * file that was distributed with this source code.
  */
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Extension\ObjectExtension;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 require __DIR__.'/autoload.php';
 
 $ext = new ObjectExtension(2);
 $packer = (new Packer())->extendWith($ext);
-$unpacker = (new BufferUnpacker())->extendWith($ext);
+$unpacker = (new Unpacker())->extendWith($ext);
 
 $obj = (object) ['name' => 'Alice', 'age' => 30];
 $packed = $packer->pack($obj);
-$result = $unpacker->reset($packed)->unpack();
+$result = $unpacker->unpackFrom($packed);
 
 echo 'type: '.$result::class."\n";
 echo "name: {$result->name}\n";
@@ -30,7 +30,7 @@ echo "age: {$result->age}\n";
 // Nested objects are also round-tripped
 $obj = json_decode('{"user": {"name": "Bob"}, "scores": [1, 2, 3]}');
 $packed = $packer->pack($obj);
-$result = $unpacker->reset($packed)->unpack();
+$result = $unpacker->unpackFrom($packed);
 
 echo 'user type: '.$result->user::class."\n";
 echo "user.name: {$result->user->name}\n";

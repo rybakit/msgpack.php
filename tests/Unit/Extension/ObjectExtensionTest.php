@@ -11,7 +11,6 @@
 
 namespace MessagePack\Tests\Unit\Extension;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\CanBePacked;
 use MessagePack\Exception\InsufficientDataException;
 use MessagePack\Exception\PackingFailedException;
@@ -38,6 +37,7 @@ use MessagePack\Type\Ext;
 use MessagePack\Type\Map;
 use MessagePack\Type\Timestamp;
 use MessagePack\TypeTransformer\CanBePackedTransformer;
+use MessagePack\Unpacker;
 use PHPUnit\Framework\TestCase;
 
 final class ObjectExtensionTest extends TestCase
@@ -49,13 +49,13 @@ final class ObjectExtensionTest extends TestCase
 
     private ObjectExtension $ext;
     private Packer $packer;
-    private BufferUnpacker $unpacker;
+    private Unpacker $unpacker;
 
     protected function setUp() : void
     {
         $this->ext = ObjectExtension::allowAll(self::EXT_TYPE);
         $this->packer = (new Packer())->extendWith($this->ext);
-        $this->unpacker = (new BufferUnpacker())->extendWith($this->ext);
+        $this->unpacker = (new Unpacker())->extendWith($this->ext);
     }
 
     public function testRoundTripStdClass() : void
@@ -279,7 +279,7 @@ final class ObjectExtensionTest extends TestCase
     {
         $ext = ObjectExtension::allowAll(self::EXT_TYPE);
         $packer = (new Packer())->extendWith($ext);
-        $unpacker = (new BufferUnpacker())->extendWith($ext);
+        $unpacker = (new Unpacker())->extendWith($ext);
 
         $obj = new SimpleDto('test', 1);
         $packed = $packer->pack($obj);
@@ -293,7 +293,7 @@ final class ObjectExtensionTest extends TestCase
         $packed = $this->packer->pack(new SimpleDto('test', 1));
 
         // Default ($allowedClasses = []) allows stdClass only
-        $unpacker = (new BufferUnpacker())->extendWith(new ObjectExtension(self::EXT_TYPE));
+        $unpacker = (new Unpacker())->extendWith(new ObjectExtension(self::EXT_TYPE));
 
         $this->expectException(UnpackingFailedException::class);
         $this->expectExceptionMessage('is not in the allowed classes list');
@@ -306,7 +306,7 @@ final class ObjectExtensionTest extends TestCase
 
         // Unpack with SimpleDto NOT in allowed list → throws
         $restrictedExt = new ObjectExtension(self::EXT_TYPE, [SerializableDto::class]);
-        $unpacker = (new BufferUnpacker())->extendWith($restrictedExt);
+        $unpacker = (new Unpacker())->extendWith($restrictedExt);
 
         $this->expectException(UnpackingFailedException::class);
         $this->expectExceptionMessage('is not in the allowed classes list');
@@ -319,7 +319,7 @@ final class ObjectExtensionTest extends TestCase
 
         // [] = no classes allowed → throws
         $restrictedExt = new ObjectExtension(self::EXT_TYPE, []);
-        $unpacker = (new BufferUnpacker())->extendWith($restrictedExt);
+        $unpacker = (new Unpacker())->extendWith($restrictedExt);
 
         $this->expectException(UnpackingFailedException::class);
         $this->expectExceptionMessage('is not in the allowed classes list');
@@ -330,7 +330,7 @@ final class ObjectExtensionTest extends TestCase
     {
         $ext = new ObjectExtension(self::EXT_TYPE, [SimpleDto::class]);
         $packer = (new Packer())->extendWith($ext);
-        $unpacker = (new BufferUnpacker())->extendWith($ext);
+        $unpacker = (new Unpacker())->extendWith($ext);
 
         $obj = new SimpleDto('test', 42);
         $packed = $packer->pack($obj);
@@ -344,7 +344,7 @@ final class ObjectExtensionTest extends TestCase
     public function testDeniedClassIsRejectedEveryTime() : void
     {
         $packed = $this->packer->pack(new SimpleDto('test', 1));
-        $unpacker = (new BufferUnpacker())->extendWith(new ObjectExtension(self::EXT_TYPE, [SerializableDto::class]));
+        $unpacker = (new Unpacker())->extendWith(new ObjectExtension(self::EXT_TYPE, [SerializableDto::class]));
 
         // A rejection must never be cached as an acceptance
         for ($i = 0; $i < 3; ++$i) {
@@ -362,7 +362,7 @@ final class ObjectExtensionTest extends TestCase
         // Even with [] allowed, stdClass objects round-trip as stdClass
         $ext = new ObjectExtension(self::EXT_TYPE, []);
         $packer = (new Packer())->extendWith($ext);
-        $unpacker = (new BufferUnpacker())->extendWith($ext);
+        $unpacker = (new Unpacker())->extendWith($ext);
 
         $obj = (object) ['x' => 1];
         $packed = $packer->pack($obj);
@@ -465,7 +465,7 @@ final class ObjectExtensionTest extends TestCase
         $timestamp = new Timestamp(1700000000, 0);
 
         $packer = (new Packer())->extendWith(new TimestampExtension(), $this->ext);
-        $unpacker = (new BufferUnpacker())->extendWith(new TimestampExtension(), $this->ext);
+        $unpacker = (new Unpacker())->extendWith(new TimestampExtension(), $this->ext);
 
         $result = $unpacker->reset($packer->pack($timestamp))->unpack();
 
@@ -716,7 +716,7 @@ final class ObjectExtensionTest extends TestCase
         $packed = $this->packer->pack(UnbackedEnum::Foo);
 
         $restrictedExt = new ObjectExtension(self::EXT_TYPE, [SimpleDto::class]);
-        $unpacker = (new BufferUnpacker())->extendWith($restrictedExt);
+        $unpacker = (new Unpacker())->extendWith($restrictedExt);
 
         $this->expectException(UnpackingFailedException::class);
         $this->expectExceptionMessage('is not in the allowed classes list');
@@ -727,7 +727,7 @@ final class ObjectExtensionTest extends TestCase
     {
         $ext = new ObjectExtension(self::EXT_TYPE, [UnbackedEnum::class]);
         $packer = (new Packer())->extendWith($ext);
-        $unpacker = (new BufferUnpacker())->extendWith($ext);
+        $unpacker = (new Unpacker())->extendWith($ext);
 
         $packed = $packer->pack(UnbackedEnum::Baz);
 

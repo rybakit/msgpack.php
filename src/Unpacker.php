@@ -17,7 +17,7 @@ use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Type\Ext;
 
-class BufferUnpacker
+class Unpacker
 {
     private const DEFAULT_MAX_DEPTH = 128;
 
@@ -98,6 +98,19 @@ class BufferUnpacker
         $this->offset = 0;
 
         return $this;
+    }
+
+    /**
+     * @param int $maxDepth
+     *
+     * @return mixed
+     */
+    public function unpackFrom(string $buffer, $maxDepth = self::DEFAULT_MAX_DEPTH)
+    {
+        $this->buffer = $buffer;
+        $this->offset = 0;
+
+        return $this->unpack($maxDepth);
     }
 
     public function seek(int $offset) : self

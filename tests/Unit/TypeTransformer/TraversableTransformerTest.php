@@ -11,9 +11,9 @@
 
 namespace MessagePack\Tests\Unit\TypeTransformer;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
 use MessagePack\TypeTransformer\TraversableTransformer;
+use MessagePack\Unpacker;
 use PHPUnit\Framework\TestCase;
 
 final class TraversableTransformerTest extends TestCase
@@ -34,7 +34,7 @@ final class TraversableTransformerTest extends TestCase
         $packer = new Packer(null, [$transformer]);
 
         $packed = $packer->pack($value);
-        $unpacked = (new BufferUnpacker($packed))->unpack();
+        $unpacked = (new Unpacker($packed))->unpack();
 
         self::assertSame([
             'a' => 1,
@@ -63,7 +63,7 @@ final class TraversableTransformerTest extends TestCase
         $packer = new Packer(null, [$transformer]);
 
         $packed = $packer->pack($value);
-        $unpacked = (new BufferUnpacker($packed))->unpack();
+        $unpacked = (new Unpacker($packed))->unpack();
 
         self::assertSame([1, [2, [3], 4], 5], $unpacked);
     }

@@ -11,9 +11,9 @@
 
 namespace App\MessagePack;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Extension;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 final class TextExtension implements Extension
 {
@@ -66,7 +66,7 @@ final class TextExtension implements Extension
      * @return string|false
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
+    public function unpackExt(Unpacker $unpacker, int $extLength, int $maxDepth)
     {
         $compressed = $unpacker->read($extLength);
         $context = \inflate_init(\ZLIB_ENCODING_GZIP);

@@ -57,9 +57,9 @@ final class MessagePack
      *
      * @throws InvalidOptionException
      */
-    public static function unpacker(string $data = '', $options = null) : BufferUnpacker
+    public static function unpacker(string $data = '', $options = null) : Unpacker
     {
-        return new BufferUnpacker($data, $options, self::getBuiltInExtensions());
+        return new Unpacker($data, $options, self::getBuiltInExtensions());
     }
 
     /**
@@ -90,7 +90,7 @@ final class MessagePack
      */
     public static function unpack(string $data, $options = null)
     {
-        return (new BufferUnpacker($data, $options, self::getBuiltInExtensions()))->unpack();
+        return (new Unpacker($data, $options, self::getBuiltInExtensions()))->unpack();
     }
 
     private static function getBuiltInExtensions() : array

@@ -10,8 +10,8 @@
  */
 
 use App\MessagePack\TraversableExtension;
-use MessagePack\BufferUnpacker;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 require __DIR__.'/autoload.php';
 
@@ -20,7 +20,7 @@ $extension = new TraversableExtension(1);
 $packer = new Packer(transformers: [$extension]);
 $packed = $packer->pack(new ArrayIterator(range(1, 5)));
 
-$unpacker = new BufferUnpacker($packed, extensions: [$extension]);
+$unpacker = new Unpacker($packed, extensions: [$extension]);
 
 foreach ($unpacker->unpack() as $value) {
     echo "$value\n";

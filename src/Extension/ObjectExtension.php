@@ -11,12 +11,12 @@
 
 namespace MessagePack\Extension;
 
-use MessagePack\BufferUnpacker;
 use MessagePack\Exception\InsufficientDataException;
 use MessagePack\Exception\PackingFailedException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension;
 use MessagePack\Packer;
+use MessagePack\Unpacker;
 
 /**
  * An extension that enables round-trip packing and unpacking of arbitrary
@@ -41,7 +41,7 @@ use MessagePack\Packer;
  *   - Exceptions thrown by user-defined __serialize()/__unserialize() hooks
  *     propagate unchanged
  *   - Objects nested inside objects are limited to 128 levels, the same limit
- *     BufferUnpacker applies to arrays and maps
+ *     Unpacker applies to arrays and maps
  *
  * Security:
  *   By default, only stdClass is allowed when unpacking. Pass an explicit
@@ -55,10 +55,10 @@ use MessagePack\Packer;
  * Usage:
  *   $ext = new ObjectExtension(2, [MyDto::class]);
  *   $packer = (new Packer())->extendWith($ext);
- *   $unpacker = (new BufferUnpacker())->extendWith($ext);
+ *   $unpacker = (new Unpacker())->extendWith($ext);
  *
  *   $packed = $packer->pack(new MyDto('Alice', 30));
- *   $result = $unpacker->reset($packed)->unpack();
+ *   $result = $unpacker->unpackFrom($packed);
  *   // $result instanceof MyDto
  */
 final class ObjectExtension implements Extension
@@ -66,7 +66,7 @@ final class ObjectExtension implements Extension
     /**
      * Maximum number of objects nested inside each other when packing.
      *
-     * Stops cyclic references, and mirrors BufferUnpacker's default depth limit
+     * Stops cyclic references, and mirrors Unpacker's default depth limit
      * so that every object nesting that can be packed can also be unpacked again.
      */
     private const MAX_PACK_DEPTH = 128;
@@ -191,7 +191,7 @@ final class ObjectExtension implements Extension
      * @return object
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
+    public function unpackExt(Unpacker $unpacker, int $extLength, int $maxDepth)
     {
         try {
             $className = $unpacker->unpackStr();
