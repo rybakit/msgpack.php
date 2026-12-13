@@ -13,6 +13,7 @@ namespace MessagePack\Tests\Unit\Extension;
 
 use MessagePack\BufferUnpacker;
 use MessagePack\CanBePacked;
+use MessagePack\Exception\InsufficientDataException;
 use MessagePack\Exception\PackingFailedException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension\ObjectExtension;
@@ -20,6 +21,7 @@ use MessagePack\Extension\TimestampExtension;
 use MessagePack\MessagePack;
 use MessagePack\Packer;
 use MessagePack\Tests\Unit\Extension\Fixtures\AbstractDto;
+use MessagePack\Tests\Unit\Extension\Fixtures\InsufficientDataUnserializeDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\InvalidSerializableDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\PrivateConstructorDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\PrivatePropsDto;
@@ -161,6 +163,14 @@ final class ObjectExtensionTest extends TestCase
         $this->expectExceptionMessage('boom from __unserialize');
 
         $this->unpacker->reset($this->rawObject(ThrowingHooksDto::class, []))->unpack();
+    }
+
+    public function testInsufficientDataExceptionFromUnserializeHookIsNotWrapped() : void
+    {
+        $this->expectException(InsufficientDataException::class);
+        $this->expectExceptionMessage('Thrown by __unserialize');
+
+        $this->unpacker->reset($this->rawObject(InsufficientDataUnserializeDto::class, []))->unpack();
     }
 
     public function testPublicPropsOnlyWithoutSerialize() : void
@@ -523,6 +533,62 @@ final class ObjectExtensionTest extends TestCase
         $this->expectException(UnpackingFailedException::class);
 
         $this->unpacker->reset($this->nestedStdClasses(self::MAX_OBJECT_DEPTH))->unpack();
+    }
+
+    public function testInterleavedObjectAndArrayNestingBeyondLimitThrows() : void
+    {
+        // Outer stdClass (1) -> 127 nested 1-element arrays -> inner stdClass (129)
+        $inner = $this->nestedStdClasses(0);
+        $wrapped = \str_repeat("\x91", self::MAX_OBJECT_DEPTH - 1).$inner;
+        $payload = $this->packer->packExt(
+            self::EXT_TYPE,
+            $this->packer->packStr('')."\x81".$this->packer->packStr('c').$wrapped,
+        );
+
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Maximum nesting depth exceeded');
+
+        $this->unpacker->reset($payload)->unpack();
+    }
+
+    public function testCustomMaxDepthAppliesInsideObjects() : void
+    {
+        $twoObjects = $this->nestedStdClasses(1);
+        $threeObjects = $this->nestedStdClasses(2);
+
+        self::assertSame(2, self::chainLength($this->unpacker->reset($twoObjects)->unpack(2)));
+
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Maximum nesting depth exceeded');
+
+        $this->unpacker->reset($threeObjects)->unpack(2);
+    }
+
+    /**
+     * @dataProvider provideMalformedExtLengthPayloads
+     */
+    public function testMalformedExtLengthThrows(string $payload) : void
+    {
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Malformed object extension payload');
+
+        $this->unpacker->reset($payload)->unpack();
+    }
+
+    public static function provideMalformedExtLengthPayloads() : iterable
+    {
+        // fixext 1 with empty class name only (missing map)
+        yield 'truncated inside ext' => ["\xd4\x02\xa0"];
+        // ext8 length 2 has a class name and map header; parser borrows the key then truncates.
+        yield 'spills past extLength' => ["\xc7\x02\x02\xa0\x81\x01"];
+    }
+
+    public function testTryUnpackDoesNotSwallowTruncatedExtPayload() : void
+    {
+        $this->expectException(UnpackingFailedException::class);
+        $this->expectExceptionMessage('Malformed object extension payload');
+
+        $this->unpacker->reset("\xd4\x02\xa0")->tryUnpack();
     }
 
     public function testDepthCounterIsResetAfterEveryKindOfFailure() : void

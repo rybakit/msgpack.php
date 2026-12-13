@@ -18,5 +18,5 @@ interface Extension extends CanPack
     /**
      * @return mixed
      */
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength);
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth);
 }
