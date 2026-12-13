@@ -25,6 +25,8 @@ final class MessagePack
     /** @var CanPack[]|null */
     private static $packTransformers;
 
+    private static ?Packer $defaultPacker = null;
+
     /**
      * @codeCoverageIgnore
      *
@@ -69,6 +71,12 @@ final class MessagePack
      */
     public static function pack($value, $options = null) : string
     {
+        if (null === $options) {
+            self::$defaultPacker ??= new Packer(null, self::getBuiltInPackTransformers());
+
+            return self::$defaultPacker->pack($value);
+        }
+
         return (new Packer($options, self::getBuiltInPackTransformers()))->pack($value);
     }
 
