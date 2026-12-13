@@ -11,15 +11,17 @@
 
 namespace MessagePack\Tests\Unit;
 
+use MessagePack\ArrayMode;
 use MessagePack\CanPack;
-use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\PackingFailedException;
 use MessagePack\Extension\TimestampExtension;
+use MessagePack\FloatMode;
 use MessagePack\Packer;
-use MessagePack\PackOptions;
+use MessagePack\StringMode;
 use MessagePack\Type\Bin;
 use MessagePack\Type\Ext;
 use MessagePack\TypeTransformer\CanBePackedTransformer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PackerTest extends TestCase
@@ -28,7 +30,10 @@ final class PackerTest extends TestCase
 
     protected function setUp() : void
     {
-        $this->packer = new Packer(PackOptions::DETECT_STR_BIN, [new TimestampExtension(), new CanBePackedTransformer()]);
+        $this->packer = new Packer(
+            stringMode: StringMode::Detect,
+            transformers: [new TimestampExtension(), new CanBePackedTransformer()]
+        );
     }
 
     /**
@@ -60,65 +65,37 @@ final class PackerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider provideOptionsData
-     */
-    public function testConstructorSetsOptions($options, $raw, string $packed) : void
+    #[DataProvider('provideModesData')]
+    public function testConstructorSetsModes(array $modes, $raw, string $packed) : void
     {
-        self::assertSame($packed, (new Packer($options))->pack($raw));
+        self::assertSame($packed, (new Packer(...$modes))->pack($raw));
     }
 
-    public static function provideOptionsData() : array
+    public static function provideModesData() : array
     {
         return [
-            [null, "\x80", "\xa1\x80"],
-            [null, 'a', "\xa1\x61"],
-            [null, 2.5, "\xcb\x40\x04\x00\x00\x00\x00\x00\x00"],
-            [null, [1 => 2], "\x81\x01\x02"],
-            [null, [0 => 1], "\x91\x01"],
-            [PackOptions::DETECT_STR_BIN, "\x80", "\xc4\x01\x80"],
-            [PackOptions::DETECT_STR_BIN, 'a', "\xa1\x61"],
-            [PackOptions::fromDefaults(), "\x80", "\xa1\x80"],
-            [PackOptions::fromDefaults(), 'a', "\xa1\x61"],
-            [PackOptions::FORCE_FLOAT64, 0.0, "\xcb\x00\x00\x00\x00\x00\x00\x00\x00"],
-            [PackOptions::fromDefaults(), 0.0, "\xcb\x00\x00\x00\x00\x00\x00\x00\x00"],
-            [PackOptions::DETECT_ARR_MAP, [1 => 2], "\x81\x01\x02"],
-            [PackOptions::DETECT_ARR_MAP, [0 => 1], "\x91\x01"],
-            [PackOptions::fromDefaults(), [1 => 2], "\x81\x01\x02"],
-            [PackOptions::fromDefaults(), [0 => 1], "\x91\x01"],
-            [PackOptions::FORCE_STR, "\x80", "\xa1\x80"],
-            [PackOptions::FORCE_BIN, 'a', "\xc4\x01\x61"],
-            [PackOptions::FORCE_ARR, [1 => 2], "\x91\x02"],
-            [PackOptions::FORCE_MAP, [0 => 1], "\x81\x00\x01"],
-            [PackOptions::FORCE_FLOAT32, 2.5, "\xca\x40\x20\x00\x00"],
-            [PackOptions::FORCE_STR | PackOptions::FORCE_ARR, [1 => "\x80"], "\x91\xa1\x80"],
-            [PackOptions::FORCE_STR | PackOptions::FORCE_MAP, [0 => "\x80"], "\x81\x00\xa1\x80"],
-            [PackOptions::FORCE_BIN | PackOptions::FORCE_ARR, [1 => 'a'], "\x91\xc4\x01\x61"],
-            [PackOptions::FORCE_BIN | PackOptions::FORCE_MAP, [0 => 'a'], "\x81\x00\xc4\x01\x61"],
-        ];
-    }
-
-    /**
-     * @dataProvider provideInvalidOptionsData
-     *
-     * @param PackOptions|int|null $options
-     */
-    public function testConstructorThrowsExceptionOnInvalidOptions($options) : void
-    {
-        $this->expectException(InvalidOptionException::class);
-        $this->expectExceptionMessageMatches('/Invalid option .+?, use .+?/');
-
-        new Packer($options);
-    }
-
-    public static function provideInvalidOptionsData() : array
-    {
-        return [
-            [PackOptions::FORCE_STR | PackOptions::FORCE_BIN],
-            [PackOptions::FORCE_STR | PackOptions::FORCE_BIN | PackOptions::DETECT_STR_BIN],
-            [PackOptions::FORCE_ARR | PackOptions::FORCE_MAP],
-            [PackOptions::FORCE_ARR | PackOptions::FORCE_MAP | PackOptions::DETECT_ARR_MAP],
-            [PackOptions::FORCE_STR | PackOptions::FORCE_BIN | PackOptions::DETECT_STR_BIN | PackOptions::FORCE_ARR | PackOptions::FORCE_MAP | PackOptions::DETECT_ARR_MAP],
+            [[], "\x80", "\xa1\x80"],
+            [[], 'a', "\xa1\x61"],
+            [[], 2.5, "\xcb\x40\x04\x00\x00\x00\x00\x00\x00"],
+            [[], [1 => 2], "\x81\x01\x02"],
+            [[], [0 => 1], "\x91\x01"],
+            [['stringMode' => StringMode::Detect], "\x80", "\xc4\x01\x80"],
+            [['stringMode' => StringMode::Detect], 'a', "\xa1\x61"],
+            [['stringMode' => StringMode::ForceString], "\x80", "\xa1\x80"],
+            [['stringMode' => StringMode::ForceBinary], 'a', "\xc4\x01\x61"],
+            [['floatMode' => FloatMode::Float64], 0.0, "\xcb\x00\x00\x00\x00\x00\x00\x00\x00"],
+            [[], 0.0, "\xcb\x00\x00\x00\x00\x00\x00\x00\x00"],
+            [['arrayMode' => ArrayMode::Detect], [1 => 2], "\x81\x01\x02"],
+            [['arrayMode' => ArrayMode::Detect], [0 => 1], "\x91\x01"],
+            [[], [1 => 2], "\x81\x01\x02"],
+            [[], [0 => 1], "\x91\x01"],
+            [['arrayMode' => ArrayMode::ForceArray], [1 => 2], "\x91\x02"],
+            [['arrayMode' => ArrayMode::ForceMap], [0 => 1], "\x81\x00\x01"],
+            [['floatMode' => FloatMode::Float32], 2.5, "\xca\x40\x20\x00\x00"],
+            [['stringMode' => StringMode::ForceString, 'arrayMode' => ArrayMode::ForceArray], [1 => "\x80"], "\x91\xa1\x80"],
+            [['stringMode' => StringMode::ForceString, 'arrayMode' => ArrayMode::ForceMap], [0 => "\x80"], "\x81\x00\xa1\x80"],
+            [['stringMode' => StringMode::ForceBinary, 'arrayMode' => ArrayMode::ForceArray], [1 => 'a'], "\x91\xc4\x01\x61"],
+            [['stringMode' => StringMode::ForceBinary, 'arrayMode' => ArrayMode::ForceMap], [0 => 'a'], "\x81\x00\xc4\x01\x61"],
         ];
     }
 
@@ -132,7 +109,7 @@ final class PackerTest extends TestCase
             ->with(self::isInstanceOf(Packer::class), $obj)
             ->willReturn($packed);
 
-        $packer = new Packer(null, [$transformer]);
+        $packer = new Packer(transformers: [$transformer]);
 
         self::assertSame($packed, $packer->pack($obj));
     }

@@ -31,7 +31,7 @@ final class TraversableTransformerTest extends TestCase
         ]);
 
         $transformer = TraversableTransformer::toMap();
-        $packer = new Packer(null, [$transformer]);
+        $packer = new Packer(transformers: [$transformer]);
 
         $packed = $packer->pack($value);
         $unpacked = (new Unpacker($packed))->unpack();
@@ -60,7 +60,7 @@ final class TraversableTransformerTest extends TestCase
         ]);
 
         $transformer = TraversableTransformer::toArray();
-        $packer = new Packer(null, [$transformer]);
+        $packer = new Packer(transformers: [$transformer]);
 
         $packed = $packer->pack($value);
         $unpacked = (new Unpacker($packed))->unpack();
@@ -71,7 +71,7 @@ final class TraversableTransformerTest extends TestCase
     public function testPackNonTraversable() : void
     {
         $transformer = TraversableTransformer::toMap();
-        $packer = new Packer(null, [$transformer]);
+        $packer = new Packer(transformers: [$transformer]);
 
         self::assertNull($transformer->pack($packer, 'foobar'));
     }

@@ -12,7 +12,7 @@
 namespace MessagePack\Tests;
 
 use MessagePack\Packer;
-use MessagePack\PackOptions;
+use MessagePack\StringMode;
 use MessagePack\Tests\Perf\Benchmark\AverageableBenchmark;
 use MessagePack\Tests\Perf\Benchmark\DurationBenchmark;
 use MessagePack\Tests\Perf\Benchmark\FilterableBenchmark;
@@ -84,7 +84,7 @@ $targetFactories = [
     'pecl_p' => static function () { return new PeclFunctionPackTarget(); },
     'pecl_u' => static function () { return new PeclFunctionUnpackTarget(); },
     'pure_p' => static function () { return new PackerTarget('Packer'); },
-    'pure_pdsb' => static function () { return new PackerTarget('Packer (detect_str_bin)', new Packer(PackOptions::DETECT_STR_BIN)); },
+    'pure_pdsb' => static function () { return new PackerTarget('Packer (detect_str_bin)', new Packer(stringMode: StringMode::Detect)); },
     'pure_u' => static function () { return new UnpackerTarget('Unpacker'); },
 ];
 

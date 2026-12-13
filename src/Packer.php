@@ -11,7 +11,6 @@
 
 namespace MessagePack;
 
-use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\PackingFailedException;
 
 class Packer
@@ -46,24 +45,19 @@ class Packer
     private $transformers = [];
 
     /**
-     * @param PackOptions|int|null $options
      * @param CanPack[] $transformers
-     *
-     * @throws InvalidOptionException
      */
-    public function __construct($options = null, array $transformers = [])
-    {
-        if (null === $options) {
-            $options = PackOptions::fromDefaults();
-        } elseif (!$options instanceof PackOptions) {
-            $options = PackOptions::fromBitmask($options);
-        }
-
-        $this->isDetectStrBin = $options->isDetectStrBinMode();
-        $this->isForceStr = $options->isForceStrMode();
-        $this->isDetectArrMap = $options->isDetectArrMapMode();
-        $this->isForceArr = $options->isForceArrMode();
-        $this->isForceFloat32 = $options->isForceFloat32Mode();
+    public function __construct(
+        StringMode $stringMode = StringMode::ForceString,
+        ArrayMode $arrayMode = ArrayMode::Detect,
+        FloatMode $floatMode = FloatMode::Float64,
+        array $transformers = [],
+    ) {
+        $this->isDetectStrBin = StringMode::Detect === $stringMode;
+        $this->isForceStr = StringMode::ForceString === $stringMode;
+        $this->isDetectArrMap = ArrayMode::Detect === $arrayMode;
+        $this->isForceArr = ArrayMode::ForceArray === $arrayMode;
+        $this->isForceFloat32 = FloatMode::Float32 === $floatMode;
 
         if ($transformers) {
             $this->transformers = $transformers;

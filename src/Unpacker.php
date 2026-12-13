@@ -13,7 +13,6 @@ namespace MessagePack;
 
 use Decimal\Decimal;
 use MessagePack\Exception\InsufficientDataException;
-use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Type\Ext;
 
@@ -37,21 +36,15 @@ class Unpacker
     private $extensions = [];
 
     /**
-     * @param UnpackOptions|int|null $options
      * @param Extension[] $extensions
-     *
-     * @throws InvalidOptionException
      */
-    public function __construct(string $buffer = '', $options = null, array $extensions = [])
-    {
-        if (null === $options) {
-            $options = UnpackOptions::fromDefaults();
-        } elseif (!$options instanceof UnpackOptions) {
-            $options = UnpackOptions::fromBitmask($options);
-        }
-
-        $this->isBigIntAsDec = $options->isBigIntAsDecMode();
-        $this->isBigIntAsGmp = $options->isBigIntAsGmpMode();
+    public function __construct(
+        string $buffer = '',
+        BigIntMode $bigIntMode = BigIntMode::AsString,
+        array $extensions = [],
+    ) {
+        $this->isBigIntAsDec = BigIntMode::AsDecimal === $bigIntMode;
+        $this->isBigIntAsGmp = BigIntMode::AsGmp === $bigIntMode;
 
         $this->buffer = $buffer;
 

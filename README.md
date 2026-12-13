@@ -72,7 +72,7 @@ transformers (currently `TimestampExtension` and `CanBePackedTransformer`), and 
 configuring it with `MessagePack::packer()`:
 
 ```php
-$packer = MessagePack::packer($options)->extendWith($myExtension);
+$packer = MessagePack::packer()->extendWith($myExtension);
 ```
 
 In the examples above, the `pack()` method automatically packs a value depending on its type. However, not all PHP types
@@ -114,25 +114,25 @@ $packer->packExt(1, "\xaa");  // MP ext
 > *Check the ["Custom types"](#custom-types) section below on how to pack custom types.*
 
 
-#### Packing options
+#### Packing modes
 
-The `Packer` object supports a number of bitmask-based options for fine-tuning 
-the packing process (defaults are in bold):
+`Packer`, `MessagePack::packer()`, and `MessagePack::pack()` support three modes
+for fine-tuning the packing process (defaults are in bold):
 
-| Name                 | Description                                                   |
-| -------------------- | ------------------------------------------------------------- |
-| **`FORCE_STR`**      | Forces PHP strings to be packed as MessagePack UTF-8 strings  |
-| `FORCE_BIN`          | Forces PHP strings to be packed as MessagePack binary data    |
-| `DETECT_STR_BIN`     | Detects MessagePack str/bin type automatically                |
-|                      |                                                               |
-| `FORCE_ARR`          | Forces PHP arrays to be packed as MessagePack arrays          |
-| `FORCE_MAP`          | Forces PHP arrays to be packed as MessagePack maps            |
-| **`DETECT_ARR_MAP`** | Detects MessagePack array/map type automatically              |
-|                      |                                                               |
-| `FORCE_FLOAT32`      | Forces PHP floats to be packed as 32-bits MessagePack floats  |
-| **`FORCE_FLOAT64`**  | Forces PHP floats to be packed as 64-bits MessagePack floats  |
+| Mode                          | Description                                                  |
+| ----------------------------- | ------------------------------------------------------------ |
+| **`StringMode::ForceString`** | Packs PHP strings as MessagePack UTF-8 strings               |
+| `StringMode::ForceBinary`     | Packs PHP strings as MessagePack binary data                 |
+| `StringMode::Detect`          | Detects MessagePack str/bin type automatically               |
+|                               |                                                              |
+| `ArrayMode::ForceArray`       | Packs PHP arrays as MessagePack arrays                       |
+| `ArrayMode::ForceMap`         | Packs PHP arrays as MessagePack maps                         |
+| **`ArrayMode::Detect`**       | Detects MessagePack array/map type automatically             |
+|                               |                                                              |
+| `FloatMode::Float32`          | Packs PHP floats as 32-bit MessagePack floats                |
+| **`FloatMode::Float64`**      | Packs PHP floats as 64-bit MessagePack floats                |
 
-> *The type detection mode (`DETECT_STR_BIN`/`DETECT_ARR_MAP`) adds some overhead 
+> *The type detection mode (`StringMode::Detect`/`ArrayMode::Detect`) adds some overhead
 > which can be noticed when you pack large (16- and 32-bit) arrays or strings. 
 > However, if you know the value type in advance (for example, you only work with 
 > UTF-8 strings and/or associative arrays), you can eliminate this overhead by
@@ -144,12 +144,8 @@ the packing process (defaults are in bold):
 Examples:
 
 ```php
-// detect str/bin type and pack PHP 64-bit floats (doubles) to MP 32-bit floats
-$packer = new Packer(PackOptions::DETECT_STR_BIN | PackOptions::FORCE_FLOAT32);
-
-// these will throw MessagePack\Exception\InvalidOptionException
-$packer = new Packer(PackOptions::FORCE_STR | PackOptions::FORCE_BIN);
-$packer = new Packer(PackOptions::FORCE_FLOAT32 | PackOptions::FORCE_FLOAT64);
+// detect str/bin type and pack PHP 64-bit floats (doubles) as MP 32-bit floats
+$packer = new Packer(stringMode: StringMode::Detect, floatMode: FloatMode::Float32);
 ```
 
 
@@ -247,16 +243,16 @@ $unpacker->unpackExt();   // PHP MessagePack\Type\Ext object
 ```
 
 
-#### Unpacking options
+#### Unpacking mode
 
-The `Unpacker` object supports a number of bitmask-based options for fine-tuning
-the unpacking process (defaults are in bold):
+`Unpacker`, `MessagePack::unpacker()`, and `MessagePack::unpack()` support a
+mode for choosing how overflowed integers are represented (the default is in bold):
 
-| Name                | Description                                                              |
-| ------------------- | ------------------------------------------------------------------------ |
-| **`BIGINT_AS_STR`** | Converts overflowed integers to strings <sup>[1]</sup>                   |
-| `BIGINT_AS_GMP`     | Converts overflowed integers to `GMP` objects <sup>[2]</sup>             |
-| `BIGINT_AS_DEC`     | Converts overflowed integers to `Decimal\Decimal` objects <sup>[3]</sup> |
+| Mode                       | Description                                                              |
+| -------------------------- | ------------------------------------------------------------------------ |
+| **`BigIntMode::AsString`** | Converts overflowed integers to strings <sup>[1]</sup>                   |
+| `BigIntMode::AsGmp`        | Converts overflowed integers to `GMP` objects <sup>[2]</sup>             |
+| `BigIntMode::AsDecimal`    | Converts overflowed integers to `Decimal\Decimal` objects <sup>[3]</sup> |
 
 > *1. The binary MessagePack format has unsigned 64-bit as its largest integer 
 >     data type, but PHP does not support such integers, which means that 
@@ -276,10 +272,10 @@ $packedUint64 = "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff";
 $unpacker = new Unpacker($packedUint64);
 var_dump($unpacker->unpack()); // string(20) "18446744073709551615"
 
-$unpacker = new Unpacker($packedUint64, UnpackOptions::BIGINT_AS_GMP);
+$unpacker = new Unpacker($packedUint64, bigIntMode: BigIntMode::AsGmp);
 var_dump($unpacker->unpack()); // object(GMP) {...}
 
-$unpacker = new Unpacker($packedUint64, UnpackOptions::BIGINT_AS_DEC);
+$unpacker = new Unpacker($packedUint64, bigIntMode: BigIntMode::AsDecimal);
 var_dump($unpacker->unpack()); // object(Decimal\Decimal) {...}
 ```
 
@@ -432,10 +428,6 @@ your own `CanBePacked` types as objects. Starting from `MessagePack::packer()` a
 
 If an error occurs during packing/unpacking, a `PackingFailedException` or an `UnpackingFailedException` 
 will be thrown, respectively. In addition, an `InsufficientDataException` can be thrown during unpacking.
-
-An `InvalidOptionException` will be thrown in case an invalid option (or a combination of mutually 
-exclusive options) is used.
-
 
 ## Tests
 

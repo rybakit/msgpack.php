@@ -30,14 +30,14 @@ final class CanBePackedTransformerTest extends TestCase
             ->with(self::isInstanceOf(Packer::class))
             ->willReturn($packed);
 
-        $packer = new Packer(null, [new CanBePackedTransformer()]);
+        $packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
         self::assertSame($packed, $packer->pack($value));
     }
 
     public function testPackBuiltInTypes() : void
     {
-        $packer = new Packer(null, [new CanBePackedTransformer()]);
+        $packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
         self::assertSame("\xc4\x01\x80", $packer->pack(new Bin("\x80")));
         self::assertSame("\x81\x00\x01", $packer->pack(new Map([1])));
@@ -67,8 +67,8 @@ final class CanBePackedTransformerTest extends TestCase
         $catchAll = $this->createMock(CanPack::class);
         $catchAll->method('pack')->willReturn('catch-all');
 
-        $before = new Packer(null, [new CanBePackedTransformer(), $catchAll]);
-        $after = new Packer(null, [$catchAll, new CanBePackedTransformer()]);
+        $before = new Packer(transformers: [new CanBePackedTransformer(), $catchAll]);
+        $after = new Packer(transformers: [$catchAll, new CanBePackedTransformer()]);
 
         self::assertSame("\xc4\x03abc", $before->pack($value));
         self::assertSame('catch-all', $after->pack($value));

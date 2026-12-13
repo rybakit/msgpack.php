@@ -11,13 +11,15 @@
 
 namespace MessagePack\Tests\Unit;
 
+use MessagePack\ArrayMode;
+use MessagePack\BigIntMode;
 use MessagePack\CanPack;
 use MessagePack\MessagePack;
 use MessagePack\Packer;
-use MessagePack\PackOptions;
+use MessagePack\StringMode;
 use MessagePack\Tests\DataProvider;
 use MessagePack\Type\Bin;
-use MessagePack\UnpackOptions;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 
 final class MessagePackTest extends TestCase
@@ -27,9 +29,9 @@ final class MessagePackTest extends TestCase
         self::assertSame("\x91\x01", MessagePack::pack([0 => 1]));
     }
 
-    public function testPackWithOptions() : void
+    public function testPackWithMode() : void
     {
-        self::assertSame("\x81\x00\x01", MessagePack::pack([0 => 1], PackOptions::FORCE_MAP));
+        self::assertSame("\x81\x00\x01", MessagePack::pack([0 => 1], arrayMode: ArrayMode::ForceMap));
     }
 
     public function testUnpack() : void
@@ -37,12 +39,15 @@ final class MessagePackTest extends TestCase
         self::assertSame('abc', MessagePack::unpack("\xa3\x61\x62\x63"));
     }
 
-    public function testUnpackWithOptions() : void
+    #[RequiresPhpExtension('gmp')]
+    public function testUnpackWithMode() : void
     {
         $packed = "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff";
-        $unpacked = '18446744073709551615';
 
-        self::assertSame($unpacked, MessagePack::unpack($packed, UnpackOptions::BIGINT_AS_STR));
+        $unpacked = MessagePack::unpack($packed, bigIntMode: BigIntMode::AsGmp);
+
+        self::assertInstanceOf(\GMP::class, $unpacked);
+        self::assertSame('18446744073709551615', gmp_strval($unpacked));
     }
 
     public function testPackSupportsTimestamp() : void
@@ -65,9 +70,9 @@ final class MessagePackTest extends TestCase
         self::assertSame($packed, MessagePack::pack(MessagePack::unpack($packed)));
     }
 
-    public function testPackerWithOptions() : void
+    public function testPackerWithMode() : void
     {
-        self::assertSame("\xc4\x01a", MessagePack::packer(PackOptions::FORCE_BIN)->pack('a'));
+        self::assertSame("\xc4\x01a", MessagePack::packer(stringMode: StringMode::ForceBinary)->pack('a'));
     }
 
     public function testPackerSupportsBuiltInTypes() : void
@@ -100,11 +105,15 @@ final class MessagePackTest extends TestCase
         self::assertSame('abc', MessagePack::unpacker("\xa3\x61\x62\x63")->unpack());
     }
 
-    public function testUnpackerWithOptions() : void
+    #[RequiresPhpExtension('gmp')]
+    public function testUnpackerWithMode() : void
     {
         $packed = "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff";
 
-        self::assertSame('18446744073709551615', MessagePack::unpacker($packed, UnpackOptions::BIGINT_AS_STR)->unpack());
+        $unpacked = MessagePack::unpacker($packed, bigIntMode: BigIntMode::AsGmp)->unpack();
+
+        self::assertInstanceOf(\GMP::class, $unpacked);
+        self::assertSame('18446744073709551615', gmp_strval($unpacked));
     }
 
     public function testUnpackerSupportsTimestamp() : void

@@ -415,7 +415,7 @@ final class ObjectExtensionTest extends TestCase
      */
     public function testCanBePackedValuesKeepTheirOwnFormatWhenTheirTransformerComesFirst(CanBePacked $value) : void
     {
-        $expected = (new Packer(null, [new CanBePackedTransformer()]))->pack($value);
+        $expected = (new Packer(transformers: [new CanBePackedTransformer()]))->pack($value);
         $packer = (new Packer())->extendWith(new CanBePackedTransformer(), $this->ext);
 
         self::assertSame($expected, $packer->pack($value));
@@ -439,7 +439,7 @@ final class ObjectExtensionTest extends TestCase
     public function testCatchAllRegisteredBeforeCanBePackedTransformerSwallowsCanBePackedValues() : void
     {
         $value = new Bin("\x01\x02");
-        $expected = (new Packer(null, [new CanBePackedTransformer()]))->pack($value);
+        $expected = (new Packer(transformers: [new CanBePackedTransformer()]))->pack($value);
         $packer = (new Packer())->extendWith($this->ext, new CanBePackedTransformer());
 
         // Documents the registration-order rule: ObjectExtension accepts every object,

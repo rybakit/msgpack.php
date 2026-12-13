@@ -30,7 +30,7 @@ final class MapTest extends TestCase
     public function testCanBePacked() : void
     {
         $raw = [1, 2, 3];
-        $packer = new Packer(null, [new CanBePackedTransformer()]);
+        $packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Map($raw));
         $unpacked = (new Unpacker($packed))->unpack();

@@ -22,7 +22,7 @@ class PackerTarget implements Target
 
     public function __construct(?string $name = null, ?Packer $packer = null)
     {
-        $this->packer = $packer ?: new Packer(null, [new TimestampExtension()]);
+        $this->packer = $packer ?: new Packer(transformers: [new TimestampExtension()]);
         $this->name = $name ?: get_class($this->packer);
     }
 

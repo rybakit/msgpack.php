@@ -11,7 +11,6 @@
 
 namespace MessagePack;
 
-use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\PackingFailedException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension\TimestampExtension;
@@ -40,57 +39,56 @@ final class MessagePack
      * Creates a packer with the built-in extensions and transformers registered
      * (TimestampExtension and CanBePackedTransformer). Extensions added with
      * extendWith() are consulted after the built-in ones.
-     *
-     * @param PackOptions|int|null $options
-     *
-     * @throws InvalidOptionException
      */
-    public static function packer($options = null) : Packer
-    {
-        return new Packer($options, self::getBuiltInPackTransformers());
+    public static function packer(
+        StringMode $stringMode = StringMode::ForceString,
+        ArrayMode $arrayMode = ArrayMode::Detect,
+        FloatMode $floatMode = FloatMode::Float64,
+    ) : Packer {
+        return new Packer(
+            stringMode: $stringMode,
+            arrayMode: $arrayMode,
+            floatMode: $floatMode,
+            transformers: self::getBuiltInPackTransformers(),
+        );
     }
 
     /**
      * Creates an unpacker with the built-in extensions registered (TimestampExtension).
-     *
-     * @param UnpackOptions|int|null $options
-     *
-     * @throws InvalidOptionException
      */
-    public static function unpacker(string $data = '', $options = null) : Unpacker
+    public static function unpacker(string $data = '', BigIntMode $bigIntMode = BigIntMode::AsString) : Unpacker
     {
-        return new Unpacker($data, $options, self::getBuiltInExtensions());
+        return new Unpacker($data, bigIntMode: $bigIntMode, extensions: self::getBuiltInExtensions());
     }
 
     /**
      * @param mixed $value
-     * @param PackOptions|int|null $options
      *
-     * @throws InvalidOptionException
      * @throws PackingFailedException
      */
-    public static function pack($value, $options = null) : string
-    {
-        if (null === $options) {
-            self::$defaultPacker ??= new Packer(null, self::getBuiltInPackTransformers());
+    public static function pack(
+        $value,
+        StringMode $stringMode = StringMode::ForceString,
+        ArrayMode $arrayMode = ArrayMode::Detect,
+        FloatMode $floatMode = FloatMode::Float64,
+    ) : string {
+        if (1 === \func_num_args()) {
+            self::$defaultPacker ??= new Packer(transformers: self::getBuiltInPackTransformers());
 
             return self::$defaultPacker->pack($value);
         }
 
-        return (new Packer($options, self::getBuiltInPackTransformers()))->pack($value);
+        return self::packer($stringMode, $arrayMode, $floatMode)->pack($value);
     }
 
     /**
-     * @param UnpackOptions|int|null $options
-     *
-     * @throws InvalidOptionException
      * @throws UnpackingFailedException
      *
      * @return mixed
      */
-    public static function unpack(string $data, $options = null)
+    public static function unpack(string $data, BigIntMode $bigIntMode = BigIntMode::AsString)
     {
-        return (new Unpacker($data, $options, self::getBuiltInExtensions()))->unpack();
+        return self::unpacker($data, $bigIntMode)->unpack();
     }
 
     private static function getBuiltInExtensions() : array
