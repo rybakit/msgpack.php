@@ -440,7 +440,7 @@ final class BufferUnpackerTest extends TestCase
         $transformer = $this->createMock(Extension::class);
         $transformer->method('getType')->willReturn($type);
         $transformer->expects(self::once())->method('unpackExt')
-            ->with(self::isInstanceOf(BufferUnpacker::class), 1)
+            ->with(self::isInstanceOf(BufferUnpacker::class), 1, 128)
             ->willReturn($obj);
 
         $unpacker = new BufferUnpacker('', null, [$transformer]);
@@ -459,13 +459,13 @@ final class BufferUnpackerTest extends TestCase
         $extension1 = $this->createMock(Extension::class);
         $extension1->method('getType')->willReturn($type1);
         $extension1->expects(self::once())->method('unpackExt')
-            ->with(self::isInstanceOf(BufferUnpacker::class), 1)
+            ->with(self::isInstanceOf(BufferUnpacker::class), 1, 128)
             ->willReturn($obj1);
 
         $extension2 = $this->createMock(Extension::class);
         $extension2->method('getType')->willReturn($type2);
         $extension2->expects(self::once())->method('unpackExt')
-            ->with(self::isInstanceOf(BufferUnpacker::class), 1)
+            ->with(self::isInstanceOf(BufferUnpacker::class), 1, 128)
             ->willReturn($obj2);
 
         $unpacker = $this->unpacker->extendWith($extension1, $extension2);

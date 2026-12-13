@@ -48,7 +48,7 @@ final class DateTimeExtension implements Extension
      * @return \DateTimeImmutable|false
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
         return \DateTimeImmutable::createFromFormat('YmdHisue', $unpacker->read($extLength));
     }

@@ -284,14 +284,14 @@ class BufferUnpacker
             case 0xde: return $this->unpackMapData($this->unpackUint16(), $maxDepth);
             case 0xdf: return $this->unpackMapData($this->unpackUint32(), $maxDepth);
             // ext
-            case 0xd4: return $this->unpackExtData(1);
-            case 0xd5: return $this->unpackExtData(2);
-            case 0xd6: return $this->unpackExtData(4);
-            case 0xd7: return $this->unpackExtData(8);
-            case 0xd8: return $this->unpackExtData(16);
-            case 0xc7: return $this->unpackExtData($this->unpackUint8());
-            case 0xc8: return $this->unpackExtData($this->unpackUint16());
-            case 0xc9: return $this->unpackExtData($this->unpackUint32());
+            case 0xd4: return $this->unpackExtData(1, $maxDepth);
+            case 0xd5: return $this->unpackExtData(2, $maxDepth);
+            case 0xd6: return $this->unpackExtData(4, $maxDepth);
+            case 0xd7: return $this->unpackExtData(8, $maxDepth);
+            case 0xd8: return $this->unpackExtData(16, $maxDepth);
+            case 0xc7: return $this->unpackExtData($this->unpackUint8(), $maxDepth);
+            case 0xc8: return $this->unpackExtData($this->unpackUint16(), $maxDepth);
+            case 0xc9: return $this->unpackExtData($this->unpackUint32(), $maxDepth);
         }
 
         throw UnpackingFailedException::unknownCode($c);
@@ -544,9 +544,11 @@ class BufferUnpacker
     }
 
     /**
+     * @param int $maxDepth
+     *
      * @return mixed
      */
-    public function unpackExt()
+    public function unpackExt($maxDepth = self::DEFAULT_MAX_DEPTH)
     {
         if (!isset($this->buffer[$this->offset])) {
             throw new InsufficientDataException();
@@ -556,14 +558,14 @@ class BufferUnpacker
         ++$this->offset;
 
         switch ($c) {
-            case 0xd4: return $this->unpackExtData(1);
-            case 0xd5: return $this->unpackExtData(2);
-            case 0xd6: return $this->unpackExtData(4);
-            case 0xd7: return $this->unpackExtData(8);
-            case 0xd8: return $this->unpackExtData(16);
-            case 0xc7: return $this->unpackExtData($this->unpackUint8());
-            case 0xc8: return $this->unpackExtData($this->unpackUint16());
-            case 0xc9: return $this->unpackExtData($this->unpackUint32());
+            case 0xd4: return $this->unpackExtData(1, $maxDepth);
+            case 0xd5: return $this->unpackExtData(2, $maxDepth);
+            case 0xd6: return $this->unpackExtData(4, $maxDepth);
+            case 0xd7: return $this->unpackExtData(8, $maxDepth);
+            case 0xd8: return $this->unpackExtData(16, $maxDepth);
+            case 0xc7: return $this->unpackExtData($this->unpackUint8(), $maxDepth);
+            case 0xc8: return $this->unpackExtData($this->unpackUint16(), $maxDepth);
+            case 0xc9: return $this->unpackExtData($this->unpackUint32(), $maxDepth);
         }
 
         throw UnpackingFailedException::unexpectedCode($c, 'ext');
@@ -841,10 +843,11 @@ class BufferUnpacker
 
     /**
      * @param int $length
+     * @param int $maxDepth
      *
      * @return mixed
      */
-    private function unpackExtData($length)
+    private function unpackExtData($length, $maxDepth)
     {
         if (!isset($this->buffer[$this->offset + $length])) { // 1 (type) + length - 1
             throw new InsufficientDataException();
@@ -859,7 +862,7 @@ class BufferUnpacker
         }
 
         if (isset($this->extensions[$type])) {
-            return $this->extensions[$type]->unpackExt($this, $length);
+            return $this->extensions[$type]->unpackExt($this, $length, $maxDepth);
         }
 
         $data = \substr($this->buffer, $this->offset, $length);

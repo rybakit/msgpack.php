@@ -12,6 +12,7 @@
 namespace MessagePack\Extension;
 
 use MessagePack\BufferUnpacker;
+use MessagePack\Exception\InsufficientDataException;
 use MessagePack\Exception\PackingFailedException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension;
@@ -63,16 +64,12 @@ use MessagePack\Packer;
 final class ObjectExtension implements Extension
 {
     /**
-     * Maximum number of objects nested inside each other, in both directions.
+     * Maximum number of objects nested inside each other when packing.
      *
-     * On unpack: BufferUnpacker does not pass its remaining depth to extensions, and
-     * the unpackMap() call in unpackExt() starts from a fresh budget, so nesting of
-     * objects inside objects is bounded here. Mirrors BufferUnpacker's default.
-     *
-     * On pack: stops cyclic references, and makes sure that everything that can be
-     * packed can also be unpacked again.
+     * Stops cyclic references, and mirrors BufferUnpacker's default depth limit
+     * so that every object nesting that can be packed can also be unpacked again.
      */
-    private const MAX_DEPTH = 128;
+    private const MAX_PACK_DEPTH = 128;
 
     // Modes below PACK_PROPS never pack nested values, so they are not depth-limited
     private const PACK_UNSUPPORTED = 0;
@@ -88,7 +85,6 @@ final class ObjectExtension implements Extension
     /** @var array<string, int>|null */
     private ?array $allowedClasses;
 
-    private int $depth = 0;
     private int $packDepth = 0;
 
     /** @var array<string, self::PACK_*> */
@@ -104,7 +100,7 @@ final class ObjectExtension implements Extension
      *   [KIND_ENUM, array<string, \UnitEnum>]                             cases by name
      *   [KIND_CLASS, \ReflectionClass, ?\Closure(object, array): void]    null hydrator = use __unserialize()
      *
-     * @var array<string, array>
+     * @var array<string, array{0: int, ...}>
      */
     private array $unpackCache = [
         '' => [self::KIND_STD],
@@ -167,7 +163,7 @@ final class ObjectExtension implements Extension
             throw PackingFailedException::unsupportedType($value);
         }
 
-        if ($this->packDepth >= self::MAX_DEPTH) {
+        if ($this->packDepth >= self::MAX_PACK_DEPTH) {
             throw PackingFailedException::maximumNestingDepthExceeded();
         }
 
@@ -195,57 +191,51 @@ final class ObjectExtension implements Extension
      * @return object
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
-        if ($this->depth >= self::MAX_DEPTH) {
-            throw UnpackingFailedException::maximumNestingDepthExceeded();
-        }
-
-        ++$this->depth;
-
         try {
             $className = $unpacker->unpackStr();
             $entry = $this->unpackCache[$className] ?? $this->resolveUnpackEntry($className);
 
-            if (self::KIND_CLASS === $entry[0]) {
-                [, $ref, $hydrator] = $entry;
+            if (self::KIND_ENUM === $entry[0]) {
+                $caseName = $unpacker->unpackStr();
 
-                $data = $unpacker->unpackMap();
-                $obj = $ref->newInstanceWithoutConstructor();
-
-                if (null === $hydrator) {
-                    $obj->__unserialize($data);
-
-                    return $obj;
-                }
-
-                try {
-                    $hydrator($obj, $data);
-
-                    return $obj;
-                } catch (\Error $e) {
-                    throw new UnpackingFailedException(\sprintf('Unable to hydrate "%s": %s', $className, $e->getMessage()), 0, $e);
-                }
+                return $entry[1][$caseName] ??
+                    throw new UnpackingFailedException(\sprintf('Enum case "%s::%s" does not exist', $className, $caseName));
             }
 
-            if (self::KIND_STD === $entry[0]) {
-                return (object) $unpacker->unpackMap();
-            }
-
-            $caseName = $unpacker->unpackStr();
-
-            return $entry[1][$caseName] ??
-                throw new UnpackingFailedException(\sprintf('Enum case "%s::%s" does not exist', $className, $caseName));
-        } finally {
-            --$this->depth;
+            $data = $unpacker->unpackMap($maxDepth);
+        } catch (InsufficientDataException $e) {
+            throw new UnpackingFailedException('Malformed object extension payload: unexpected end of data', 0, $e);
         }
+
+        if (self::KIND_CLASS === $entry[0]) {
+            [, $ref, $hydrator] = $entry;
+            $obj = $ref->newInstanceWithoutConstructor();
+
+            if (null === $hydrator) {
+                $obj->__unserialize($data);
+
+                return $obj;
+            }
+
+            try {
+                $hydrator($obj, $data);
+            } catch (\Error $e) {
+                throw new UnpackingFailedException(\sprintf('Unable to hydrate "%s": %s', $className, $e->getMessage()), 0, $e);
+            }
+
+            return $obj;
+        }
+
+        return (object) $data;
     }
 
     /**
      * Validates a class name seen on the wire for the first time and caches
      * everything needed to unpack it. Nothing is cached for rejected names.
      *
-     * @return array
+     * @return array{0: int, ...}
      */
     private function resolveUnpackEntry(string $className) : array
     {

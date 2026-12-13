@@ -71,15 +71,15 @@ final class StructListExtension implements Extension
      * @return array<int, array<array-key, mixed>>
      */
     #[\Override]
-    public function unpackExt(BufferUnpacker $unpacker, int $extLength)
+    public function unpackExt(BufferUnpacker $unpacker, int $extLength, int $maxDepth)
     {
-        $keys = $unpacker->unpackArray();
+        $keys = $unpacker->unpackArray($maxDepth);
         $size = $unpacker->unpackArrayHeader();
 
         $list = [];
         for ($i = 0; $i < $size; ++$i) {
             foreach ($keys as $key) {
-                $list[$i][$key] = $unpacker->unpack();
+                $list[$i][$key] = $unpacker->unpack($maxDepth - 1);
             }
         }
 
