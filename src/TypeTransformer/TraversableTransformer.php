@@ -14,6 +14,11 @@ namespace MessagePack\TypeTransformer;
 use MessagePack\CanPack;
 use MessagePack\Packer;
 
+/**
+ * Packs Traversable values as MessagePack arrays or maps.
+ *
+ * Use toArray() to pack values without their keys, or toMap() to preserve them.
+ */
 class TraversableTransformer implements CanPack
 {
     private function __construct(
