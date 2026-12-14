@@ -145,16 +145,15 @@ $packer = new Packer(
 
 ### Unpacking
 
-`Unpacker` stores packed bytes in an internal buffer and tracks the current read position, called the offset. To replace
-the buffer and read its first value, create an `Unpacker` and call `unpackFrom($packed)`:
+`Unpacker` stores packed bytes in an internal buffer and tracks the current read position (offset):
 
 ```php
-$unpacker = new Unpacker();
-$value = $unpacker->unpackFrom($packed);
+$unpacker = new Unpacker($packed);
+$value = $unpacker->unpack();
 ```
 
-Each call to `unpack()` reads the next value from the current offset. To replace the buffer and leave the offset at the
-beginning without unpacking a value, call `reset($packed)`.
+When a buffer contains multiple MessagePack values, each call to `unpack()` reads the next one.
+`unpackFrom($packed)` replaces the buffer and reads its first value. `reset($packed)` replaces it without unpacking.
 
 For a single value, you can skip managing an `Unpacker` and call `MessagePack::unpack()` instead:
 
@@ -165,8 +164,8 @@ $value = MessagePack::unpack($packed);
 The `MessagePack::unpacker()` helper returns an unpacker with [`TimestampExtension`](#timestamp) already registered.
 You can add [other extensions](#extensions) with `extendWith()`.
 
-By default, the unpacker allows up to 128 nested arrays or maps. If your data needs a different limit, pass another
-maximum depth to `unpack()` or `unpackFrom()`:
+By default, the unpacker allows up to 128 nested arrays or maps. Pass a different maximum depth to override the
+default:
 
 ```php
 $value = $unpacker->unpack(256); // unpack from the current offset
