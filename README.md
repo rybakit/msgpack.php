@@ -11,7 +11,7 @@ A pure PHP implementation of the [MessagePack](https://msgpack.org/) serializati
 
  * Fully compliant with the latest [MessagePack specification](https://github.com/msgpack/msgpack/blob/master/spec.md)
  * Supports [streaming unpacking](#unpacking)
- * Supports [handling unsigned 64-bit integers](#unpacking-options)
+ * Supports [handling unsigned 64-bit integers](#unpacking-mode)
  * Supports [object serialization](#custom-types)
  * [Fully tested](https://github.com/rybakit/msgpack.php/actions?query=workflow%3AQA)
  * [Relatively fast](#performance)
@@ -22,9 +22,7 @@ A pure PHP implementation of the [MessagePack](https://msgpack.org/) serializati
  * [Installation](#installation)
  * [Usage](#usage)
    * [Packing](#packing)
-     * [Packing options](#packing-options)
    * [Unpacking](#unpacking)
-     * [Unpacking options](#unpacking-options)
  * [Custom types](#custom-types)
    * [Type objects](#type-objects)
    * [Type transformers](#type-transformers)
@@ -171,21 +169,21 @@ Similarly, `MessagePack::unpacker()` returns an unpacker with the built-in exten
 (currently `TimestampExtension`), ready to be extended with `extendWith()`.
 
 Unpacking allows up to 128 nested arrays or maps by default. Pass a different maximum depth to `unpackFrom()`, `unpack()`,
-`tryUnpack()`, `unpackArray()`, or `unpackMap()` when the input requires a different limit:
+`unpackAvailable()`, `unpackArray()`, or `unpackMap()` when the input requires a different limit:
 
 ```php
 $value = $unpacker->unpack(256); // unpack from the current offset
 $value = $unpacker->unpackFrom($packed, 256); // replace the buffer and unpack from its beginning
 ```
 
-If the packed data is received in chunks (e.g. when reading from a stream), use the `tryUnpack` method, which attempts
+If the packed data is received in chunks (e.g. when reading from a stream), use `unpackAvailable()`, which attempts
 to unpack the data and returns an array of unpacked messages (if any) when the buffer ends partway through a message.
 Malformed data and other unpacking failures still throw exceptions:
 
 ```php
 while ($chunk = ...) {
     $unpacker->append($chunk);
-    if ($messages = $unpacker->tryUnpack()) {
+    if ($messages = $unpacker->unpackAvailable()) {
         return $messages;
     }
 }
