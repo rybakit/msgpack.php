@@ -345,58 +345,58 @@ final class UnpackerTest extends TestCase
         $unpacker->unpack();
     }
 
-    public function testTryUnpack() : void
+    public function testUnpackAvailable() : void
     {
         $foo = [1, 2];
         $bar = 'bar';
         $packed = "\x92\x01\x02\xa3\x62\x61\x72";
 
         $this->unpacker->append($packed[0]);
-        self::assertSame([], $this->unpacker->tryUnpack());
+        self::assertSame([], $this->unpacker->unpackAvailable());
 
         $this->unpacker->append($packed[1]);
-        self::assertSame([], $this->unpacker->tryUnpack());
+        self::assertSame([], $this->unpacker->unpackAvailable());
 
         $this->unpacker->append($packed[2].$packed[3]);
-        self::assertSame([$foo], $this->unpacker->tryUnpack());
+        self::assertSame([$foo], $this->unpacker->unpackAvailable());
         self::assertTrue($this->unpacker->hasRemaining());
 
         $this->unpacker->append($packed[4].$packed[5]);
-        self::assertSame([], $this->unpacker->tryUnpack());
+        self::assertSame([], $this->unpacker->unpackAvailable());
 
         $this->unpacker->append($packed[6]);
-        self::assertSame([$bar], $this->unpacker->tryUnpack());
+        self::assertSame([$bar], $this->unpacker->unpackAvailable());
         self::assertFalse($this->unpacker->hasRemaining());
     }
 
-    public function testTryUnpackReturnsAllUnpackedData() : void
+    public function testUnpackAvailableReturnsAllUnpackedData() : void
     {
         $foo = [1, 2];
         $bar = 'bar';
         $packed = "\x92\x01\x02\xa3\x62\x61\x72";
 
         $this->unpacker->append($packed);
-        self::assertSame([$foo, $bar], $this->unpacker->tryUnpack());
+        self::assertSame([$foo, $bar], $this->unpacker->unpackAvailable());
     }
 
-    public function testTryUnpackHonorsMaximumNestingDepthPerMessage() : void
+    public function testUnpackAvailableHonorsMaximumNestingDepthPerMessage() : void
     {
         $this->unpacker->reset("\x91\x91\x01\x91\x02");
 
-        self::assertSame([[[1]], [2]], $this->unpacker->tryUnpack(2));
+        self::assertSame([[[1]], [2]], $this->unpacker->unpackAvailable(2));
 
         $this->unpacker->reset("\x91\x91\x91\x01");
         $this->expectException(UnpackingFailedException::class);
         $this->expectExceptionMessage('Maximum nesting depth exceeded');
 
-        $this->unpacker->tryUnpack(2);
+        $this->unpacker->unpackAvailable(2);
     }
 
-    public function testTryUnpackTruncatesBuffer() : void
+    public function testUnpackAvailableTruncatesBuffer() : void
     {
         $this->unpacker->append("\xc3");
 
-        self::assertSame([true], $this->unpacker->tryUnpack());
+        self::assertSame([true], $this->unpacker->unpackAvailable());
 
         try {
             $this->unpacker->unpack();

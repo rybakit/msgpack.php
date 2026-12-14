@@ -180,7 +180,7 @@ class Unpacker
     /**
      * @param int $maxDepth
      */
-    public function tryUnpack($maxDepth = self::DEFAULT_MAX_DEPTH) : array
+    public function unpackAvailable($maxDepth = self::DEFAULT_MAX_DEPTH) : array
     {
         $data = [];
         $offset = $this->offset;

@@ -583,12 +583,12 @@ final class ObjectExtensionTest extends TestCase
         yield 'spills past extLength' => ["\xc7\x02\x02\xa0\x81\x01"];
     }
 
-    public function testTryUnpackDoesNotSwallowTruncatedExtPayload() : void
+    public function testUnpackAvailableDoesNotSwallowTruncatedExtPayload() : void
     {
         $this->expectException(UnpackingFailedException::class);
         $this->expectExceptionMessage('Malformed object extension payload');
 
-        $this->unpacker->reset("\xd4\x02\xa0")->tryUnpack();
+        $this->unpacker->reset("\xd4\x02\xa0")->unpackAvailable();
     }
 
     public function testDepthCounterIsResetAfterEveryKindOfFailure() : void
