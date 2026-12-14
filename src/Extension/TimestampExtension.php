@@ -17,6 +17,10 @@ use MessagePack\Packer;
 use MessagePack\Type\Timestamp;
 use MessagePack\Unpacker;
 
+/**
+ * Implements MessagePack's predefined Timestamp extension type for packing and
+ * unpacking Timestamp values.
+ */
 final class TimestampExtension implements Extension
 {
     private const TYPE = -1;

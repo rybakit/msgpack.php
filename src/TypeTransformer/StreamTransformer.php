@@ -14,6 +14,11 @@ namespace MessagePack\TypeTransformer;
 use MessagePack\CanPack;
 use MessagePack\Packer;
 
+/**
+ * Packs the remaining contents of a stream resource as MessagePack binary data.
+ *
+ * Reading advances the stream position to the end of the stream.
+ */
 class StreamTransformer implements CanPack
 {
     #[\Override]

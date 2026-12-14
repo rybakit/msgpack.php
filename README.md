@@ -11,8 +11,8 @@ A pure PHP implementation of the [MessagePack](https://msgpack.org/) serializati
 
  * Fully compliant with the latest [MessagePack specification](https://github.com/msgpack/msgpack/blob/master/spec.md)
  * Supports [streaming unpacking](#unpacking)
- * Supports [handling unsigned 64-bit integers](#unpacking-mode)
- * Supports [object serialization](#custom-types)
+ * Supports [handling unsigned 64-bit integers](#unpacking-modes)
+ * Supports [object serialization](#objectextension)
  * [Fully tested](https://github.com/rybakit/msgpack.php/actions?query=workflow%3AQA)
  * [Relatively fast](#performance)
 
@@ -24,24 +24,22 @@ A pure PHP implementation of the [MessagePack](https://msgpack.org/) serializati
    * [Packing](#packing)
    * [Unpacking](#unpacking)
  * [Custom types](#custom-types)
-   * [Type objects](#type-objects)
    * [Type transformers](#type-transformers)
+     * [CanBePackedTransformer](#canbepackedtransformer)
+     * [Other transformers](#other-transformers)
    * [Extensions](#extensions)
      * [Timestamp](#timestamp)
-     * [Application-specific extensions](#application-specific-extensions)
-     * [Objects](#objects)
+     * [ObjectExtension](#objectextension)
  * [Exceptions](#exceptions)
  * [Tests](#tests)
-    * [Fuzzing](#fuzzing)
-    * [Performance](#performance)
+   * [Fuzzing](#fuzzing)
+   * [Performance](#performance)
  * [License](#license)
 
 
 ## Installation
 
-The recommended way to install the library is through [Composer](http://getcomposer.org):
-
-This library requires 64-bit PHP. 32-bit PHP is not supported.
+This library requires PHP 8.2 or newer on a 64-bit platform. Install it with [Composer](https://getcomposer.org):
 
 ```sh
 composer require rybakit/msgpack
@@ -52,31 +50,30 @@ composer require rybakit/msgpack
 
 ### Packing
 
-To pack values, you can either use an instance of a `Packer`:
+To pack values, create a `Packer` and call `pack()`:
 
 ```php
 $packer = new Packer();
 $packed = $packer->pack($value);
 ```
 
-You can also call a static method on the `MessagePack` class:
+For a one-off call, you can use the static `MessagePack::pack()` method instead:
 
 ```php
 $packed = MessagePack::pack($value);
 ```
 
-A bare `new Packer()` has nothing registered. `MessagePack::pack()` uses a packer with the built-in extensions and
-transformers (currently `TimestampExtension` and `CanBePackedTransformer`), and you can get such a packer to keep
-configuring it with `MessagePack::packer()`:
+A bare `new Packer()` has no extensions or transformers registered, while `MessagePack::pack()` uses the built-in
+[`TimestampExtension`](#timestamp) and [`CanBePackedTransformer`](#canbepackedtransformer). If you want to configure a
+packer while keeping those defaults, start with `MessagePack::packer()`:
 
 ```php
 $packer = MessagePack::packer()->extendWith($myExtension);
 ```
 
-In the examples above, the `pack()` method automatically packs a value depending on its type. However, not all PHP types
-can be uniquely translated to MessagePack types. For example, the MessagePack format defines `map` and `array` types, 
-which are represented by a single `array` type in PHP. By default, the packer will pack a PHP array as a MessagePack
-array if it has sequential numeric keys starting from `0`, and as a MessagePack map otherwise:
+The packer chooses a MessagePack type based on the PHP value. Since PHP arrays can represent both MessagePack arrays and
+maps, the default behavior depends on their keys: sequential keys (`0`, `1`, `2`, and so on) produce an array, while
+other keys produce a map:
 
 ```php
 $mpArr1 = $packer->pack([1, 2]);               // MP array [1, 2]
@@ -86,14 +83,13 @@ $mpMap2 = $packer->pack([1 => 2, 2 => 3]);     // MP map {1: 2, 2: 3}
 $mpMap3 = $packer->pack(['a' => 1, 'b' => 2]); // MP map {a: 1, b: 2}
 ```
 
-However, sometimes you need to pack a sequential array as a MessagePack map.
-To do this, use the `packMap` method:
+To encode a sequential PHP array as a MessagePack map, call `packMap()`:
 
 ```php
 $mpMap = $packer->packMap([1, 2]); // {0: 1, 1: 2}
 ```
 
-Here is a list of type-specific packing methods:
+For more control, `Packer` also provides methods for packing specific MessagePack types:
 
 ```php
 $packer->packNil();           // MP nil
@@ -109,13 +105,13 @@ $packer->packMap(['a' => 1]); // MP map
 $packer->packExt(1, "\xaa");  // MP ext
 ```
 
-> *Check the ["Custom types"](#custom-types) section below on how to pack custom types.*
+> *For packing custom values, see [Custom types](#custom-types).*
 
 
 #### Packing modes
 
-`Packer`, `MessagePack::packer()`, and `MessagePack::pack()` support three modes
-for fine-tuning the packing process (defaults are in bold):
+Use `Packer` or the `MessagePack` helpers to choose how strings, arrays, and floats are encoded. The defaults are shown
+in bold:
 
 | Mode                          | Description                                                  |
 | ----------------------------- | ------------------------------------------------------------ |
@@ -130,103 +126,90 @@ for fine-tuning the packing process (defaults are in bold):
 | `FloatMode::Float32`          | Packs PHP floats as 32-bit MessagePack floats                |
 | **`FloatMode::Float64`**      | Packs PHP floats as 64-bit MessagePack floats                |
 
-> *The type detection mode (`StringMode::Detect`/`ArrayMode::Detect`) adds some overhead
-> which can be noticed when you pack large (16- and 32-bit) arrays or strings. 
-> However, if you know the value type in advance (for example, you only work with 
-> UTF-8 strings and/or associative arrays), you can eliminate this overhead by
-> forcing the packer to use the appropriate type, which will save it from running 
-> the auto-detection routine. Another option is to explicitly specify the value 
-> type. The library provides 2 auxiliary classes for this, `Map` and `Bin`. 
-> Check the ["Custom types"](#custom-types) section below for details.*
+> *The `Detect` modes inspect strings and arrays to choose their MessagePack types, which can add overhead for large
+> values. When you know the type in advance, choose a fixed mode. To specify a type for one value, wrap it in `Map` or
+> `Bin`. The `MessagePack` helpers handle these wrappers automatically. With a bare `new Packer()`, register
+> [`CanBePackedTransformer`](#canbepackedtransformer).*
 
-Examples:
+For example, this packer detects whether strings should use MessagePack `str` or `bin` types and encodes floats as
+32-bit values:
 
 ```php
 // detect str/bin type and pack PHP 64-bit floats (doubles) as MP 32-bit floats
-$packer = new Packer(stringMode: StringMode::Detect, floatMode: FloatMode::Float32);
+$packer = new Packer(
+    stringMode: StringMode::Detect,
+    floatMode: FloatMode::Float32,
+);
 ```
 
 
 ### Unpacking
 
-To unpack data, you can either use an instance of an `Unpacker`:
+`Unpacker` stores packed bytes in an internal buffer and tracks the current read position, called the offset. To replace
+the buffer and read its first value, create an `Unpacker` and call `unpackFrom($packed)`:
 
 ```php
 $unpacker = new Unpacker();
 $value = $unpacker->unpackFrom($packed);
 ```
 
-`unpackFrom()` replaces the current buffer and unpacks one value from its beginning. Use `unpack()` to continue from the
-current offset, or `reset()` when you want to replace the buffer without unpacking immediately.
+Each call to `unpack()` reads the next value from the current offset. To replace the buffer and leave the offset at the
+beginning without unpacking a value, call `reset($packed)`.
 
-or call a static method on the `MessagePack` class:
+For a single value, you can skip managing an `Unpacker` and call `MessagePack::unpack()` instead:
 
 ```php
 $value = MessagePack::unpack($packed);
 ```
 
-Similarly, `MessagePack::unpacker()` returns an unpacker with the built-in extensions registered
-(currently `TimestampExtension`), ready to be extended with `extendWith()`.
+The `MessagePack::unpacker()` helper returns an unpacker with [`TimestampExtension`](#timestamp) already registered.
+You can add [other extensions](#extensions) with `extendWith()`.
 
-Unpacking allows up to 128 nested arrays or maps by default. Pass a different maximum depth to `unpackFrom()`, `unpack()`,
-`unpackAvailable()`, `unpackArray()`, or `unpackMap()` when the input requires a different limit:
+By default, the unpacker allows up to 128 nested arrays or maps. If your data needs a different limit, pass another
+maximum depth to `unpack()` or `unpackFrom()`:
 
 ```php
 $value = $unpacker->unpack(256); // unpack from the current offset
 $value = $unpacker->unpackFrom($packed, 256); // replace the buffer and unpack from its beginning
 ```
 
-If the packed data is received in chunks (e.g. when reading from a stream), use `unpackAvailable()`, which attempts
-to unpack the data and returns an array of unpacked messages (if any) when the buffer ends partway through a message.
-Malformed data and other unpacking failures still throw exceptions:
+When data arrives in chunks, append each chunk and call `unpackAvailable()`. The method returns all complete messages
+and leaves any incomplete trailing message in the buffer for the next chunk. Malformed data and other unpacking failures
+still throw exceptions:
 
 ```php
 while ($chunk = ...) {
     $unpacker->append($chunk);
-    if ($messages = $unpacker->unpackAvailable()) {
-        return $messages;
+    foreach ($unpacker->unpackAvailable() as $message) {
+        // Handle the message.
     }
 }
 ```
 
-If you want to unpack from a specific position in a buffer, use `seek`:
+Use `seek()` to move to a specific position in the buffer, or `skip()` to advance from the current position:
 
 ```php
 $unpacker->seek(42); // set position equal to 42 bytes
 $unpacker->seek(-8); // set position to 8 bytes before the end of the buffer
+$unpacker->skip(10); // advance 10 bytes from the current position
 ```
 
-To skip bytes from the current position, use `skip`:
-
-```php
-$unpacker->skip(10); // set position to 10 bytes ahead of the current position
-```
-
-To get the number of remaining (unread) bytes in the buffer:
+To check how much unread data remains, use `getRemainingCount()` or `hasRemaining()`. When you no longer need bytes that
+have already been read, call `release()` to remove them from the buffer:
 
 ```php
 $unreadBytesCount = $unpacker->getRemainingCount();
-```
-
-To check whether the buffer has unread data:
-
-```php
 $hasUnreadBytes = $unpacker->hasRemaining();
-```
-
-If needed, you can remove already read data from the buffer by calling:
-
-```php
 $releasedBytesCount = $unpacker->release();
 ```
 
-With the `read` method you can read raw (packed) data:
+To read raw packed bytes from the current position, use `read()`:
 
 ```php
 $packedData = $unpacker->read(2); // read 2 bytes
 ```
 
-Besides the above methods `Unpacker` provides type-specific unpacking methods, namely:
+Alongside `unpack()`, `Unpacker` provides methods for reading specific MessagePack types:
 
 ```php
 $unpacker->unpackNil();   // PHP null
@@ -241,28 +224,26 @@ $unpacker->unpackExt();   // PHP MessagePack\Type\Ext object
 ```
 
 
-#### Unpacking mode
+#### Unpacking modes
 
-`Unpacker`, `MessagePack::unpacker()`, and `MessagePack::unpack()` support a
-mode for choosing how overflowed integers are represented (the default is in bold):
+To choose how integers outside PHP's `int` range are returned, set `BigIntMode` when creating an `Unpacker` or calling
+`MessagePack::unpacker()` or `MessagePack::unpack()`. The default is shown in bold:
 
 | Mode                       | Description                                                              |
 | -------------------------- | ------------------------------------------------------------------------ |
-| **`BigIntMode::AsString`** | Converts overflowed integers to strings <sup>[1]</sup>                   |
-| `BigIntMode::AsGmp`        | Converts overflowed integers to `GMP` objects <sup>[2]</sup>             |
-| `BigIntMode::AsDecimal`    | Converts overflowed integers to `Decimal\Decimal` objects <sup>[3]</sup> |
+| **`BigIntMode::AsString`** | Returns large integers as strings <sup>[1]</sup>                         |
+| `BigIntMode::AsGmp`        | Returns large integers as `GMP` objects <sup>[2]</sup>                   |
+| `BigIntMode::AsDecimal`    | Returns large integers as `Decimal\Decimal` objects <sup>[3]</sup>       |
 
-> *1. The binary MessagePack format has unsigned 64-bit as its largest integer 
->     data type, but PHP does not support such integers, which means that 
->     an overflow can occur during unpacking.*
+> *1. MessagePack supports unsigned 64-bit integers, but values above PHP's maximum do not fit PHP's signed `int` type.*
 >
-> *2. Make sure the [GMP](http://php.net/manual/en/book.gmp.php) extension 
->     is enabled.*
+> *2. Make sure the [GMP](https://www.php.net/manual/en/book.gmp.php) extension is enabled.*
 >
-> *3. Make sure the [Decimal](http://php-decimal.io/) extension is enabled.*
+> *3. Make sure the [Decimal](https://php-decimal.github.io/) extension is enabled.*
 
 
-Examples:
+For example, the same unsigned 64-bit value can be returned as a string, `GMP` object, or `Decimal\Decimal` object,
+depending on the selected mode:
 
 ```php
 $packedUint64 = "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff";
@@ -280,42 +261,35 @@ var_dump($unpacker->unpack()); // object(Decimal\Decimal) {...}
 
 ### Custom types
 
-In addition to the [basic types](https://github.com/msgpack/msgpack/blob/master/spec.md#type-system), the library 
-provides functionality to serialize and deserialize arbitrary types. This can be done in several ways, depending 
-on your use case. Let's take a look at them.
+In addition to the [basic MessagePack types](https://github.com/msgpack/msgpack/blob/master/spec.md#type-system), the
+library can serialize and deserialize other PHP values. Use a type transformer when the value should be packed as a
+basic MessagePack type, or an extension when it needs a custom MessagePack extension type.
 
-#### Type objects
+#### Type transformers
 
-If you need to *serialize* an instance of one of your classes into one of the basic MessagePack types, the best way 
-to do this is to implement the [CanBePacked](src/CanBePacked.php) interface in the class. A good example of such 
-a class is the `Map` type class that comes with the library. This type is useful when you want to explicitly specify 
-that a given PHP array should be packed as a MessagePack map without triggering an automatic type detection routine.
-To pack such objects, register `CanBePackedTransformer` in the packer:
+A type transformer lets a `Packer` serialize values that need custom handling. Each transformer implements
+[CanPack](src/CanPack.php) and must be registered with the packer. Transformers handle packing only.
+
+##### CanBePackedTransformer
+
+`CanBePackedTransformer` calls the `pack()` method on objects that implement the
+[CanBePacked](src/CanBePacked.php) interface, allowing them to serialize themselves as basic MessagePack types. The
+built-in `Map`, `Bin`, and `Ext` types use this interface, and your classes can implement it too. The `MessagePack`
+helpers register this transformer automatically. If you instantiate `Packer` directly, add it yourself:
 
 ```php
 $packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
 $packedMap = $packer->pack(new Map([1, 2, 3]));
-$packedArray = $packer->pack([1, 2, 3]);
 ```
 
-> *`MessagePack::pack()` and `MessagePack::packer()` register `CanBePackedTransformer` for you. A bare `new Packer()`
-> does not, so it cannot pack `CanBePacked` values, including the `Ext` objects that an unpacker returns for unknown
-> extension types. Transformers are consulted in registration order, so if you combine it with a catch-all extension
-> such as [`ObjectExtension`](#objects), register `CanBePackedTransformer` first.*
+When you register multiple transformers, the packer checks them in registration order.
 
-> *More type examples can be found in the [src/Type](src/Type) directory.*
+##### Other transformers
 
-#### Type transformers
-
-As with type objects, type transformers are only responsible for *serializing* values. They should be 
-used when you need to serialize a value that does not implement the [CanBePacked](src/CanBePacked.php) 
-interface. Examples of such values include instances of built-in or third-party classes that you do not
-own, or non-objects such as resources.
-
-A transformer class must implement the [CanPack](src/CanPack.php) interface. To use a transformer, 
-it must first be registered in the packer. Here is an example of how to serialize PHP streams into 
-the MessagePack `bin` format type using one of the supplied transformers, `StreamTransformer`:
+To handle built-in or third-party classes you cannot modify, or values such as resources, use a separate transformer.
+The library includes `StreamTransformer` for streams and `TraversableTransformer` for traversable values, and you can
+write your own for other value types.
 
 ```php
 $packer = new Packer(transformers: [new StreamTransformer()]);
@@ -323,25 +297,34 @@ $packer = new Packer(transformers: [new StreamTransformer()]);
 $packedBin = $packer->pack(fopen('/path/to/file', 'r+'));
 ```
 
-> *More type transformer examples can be found in the [src/TypeTransformer](src/TypeTransformer) directory.*
+For `Traversable` values, choose whether to encode them as a MessagePack array or map. `toArray()` packs the values as
+an array, while `toMap()` preserves their keys and values in a map:
+
+```php
+$packer = new Packer(transformers: [TraversableTransformer::toMap()]);
+$packedMap = $packer->pack(new ArrayIterator(['a' => 1, 'b' => 2]));
+```
 
 #### Extensions
 
-In contrast to the cases described above, extensions are intended to handle
-[extension types](https://github.com/msgpack/msgpack/blob/master/spec.md#extension-types)
-and are responsible for both *serialization* and *deserialization* of values (types). 
+Unlike type transformers, extensions handle both *packing* and *unpacking* by encoding values as
+[MessagePack extension types](https://github.com/msgpack/msgpack/blob/master/spec.md#extension-types).
 
-An extension class must implement the [Extension](src/Extension.php) interface. To use an extension, 
-it must first be registered in the packer and the unpacker.
+To use an extension, implement the [Extension](src/Extension.php) interface and register it with both the packer and
+unpacker.
 
-The MessagePack specification divides extension types into two groups: *predefined* and *application-specific*. 
-Currently, there is only one predefined type in the specification, Timestamp.
+[`Timestamp`](#timestamp) is the only predefined extension type in the specification. You can define
+application-specific types by choosing a unique ID from `0` to `127`. The library also provides
+[`ObjectExtension`](#objectextension) for PHP objects and enums.
+
+> *For more extension examples, browse the [examples/MessagePack](examples/MessagePack) directory. This
+> [article](https://dev.to/tarantool/advanced-messagepack-capabilities-4735) shows how extension types can be useful.*
 
 ##### Timestamp
 
-The Timestamp extension type is a [predefined](https://github.com/msgpack/msgpack/blob/master/spec.md#timestamp-extension-type) 
-type. The library supports this type through the `TimestampExtension` class. This class is responsible
-for handling `Timestamp` objects, which represent the number of seconds and an optional adjustment in nanoseconds:
+The [predefined Timestamp extension type](https://github.com/msgpack/msgpack/blob/master/spec.md#timestamp-extension-type)
+is handled by `TimestampExtension`. A `Timestamp` stores a number of seconds and an optional adjustment in nanoseconds.
+Register the extension with both packer and unpacker to round-trip a timestamp:
 
 ```php
 $timestampExtension = new TimestampExtension();
@@ -356,22 +339,17 @@ $seconds = $timestamp->getSeconds();
 $nanoseconds = $timestamp->getNanoseconds();
 ```
 
-When using the `MessagePack` class, the Timestamp extension is already registered:
+The `MessagePack` helpers register `TimestampExtension` automatically, so you can also use them directly:
 
 ```php
 $packedTimestamp = MessagePack::pack(Timestamp::now());
 $timestamp = MessagePack::unpack($packedTimestamp);
 ```
 
-##### Application-specific extensions
+##### ObjectExtension
 
-In addition, the format can be extended with your own types. For example, to make the built-in PHP `DateTime` objects 
-first-class citizens in your code, you can create a corresponding extension, as shown in the [example](examples/MessagePack/DateTimeExtension.php).
-Please note that custom extensions must be registered with a unique extension ID (an integer from `0` to `127`).
-
-###### Objects
-
-The library also provides `ObjectExtension` for round-trip serialization of PHP objects and enums:
+`ObjectExtension` is an application-specific extension for PHP objects and enums. Give it a unique extension ID and
+pass the classes or enums it may unpack as the second argument:
 
 ```php
 $objectExtension = new ObjectExtension(1, [MyDto::class]);
@@ -383,94 +361,69 @@ $packed = $packer->pack(new MyDto('Alice'));
 $dto = $unpacker->unpackFrom($packed);
 ```
 
-Data is taken from `__serialize()` if the class defines it (and handed back to `__unserialize()` when unpacking),
-otherwise from the object's public properties. **Private and protected properties are not serialized unless the class
-defines `__serialize()` and `__unserialize()`.** Constructors are not called when unpacking, and properties missing
-from the payload keep their default values.
+When packing, `ObjectExtension` uses `__serialize()` if the class defines it and otherwise packs public properties.
+When unpacking, it calls `__unserialize()` if available and otherwise assigns public properties. Constructors are not
+called.
 
-**Security.** By default, only `stdClass` can be unpacked. Pass the classes and enums you expect as the second
-constructor argument. Use `ObjectExtension::allowAll()` for trusted payloads only, since instantiating arbitrary
-classes from untrusted input enables PHP object injection.
+By default, only `stdClass` can be unpacked. Add any other expected classes or enums to the allowlist. You can use
+`ObjectExtension::allowAll()` to permit every class, but only with trusted payloads because it can enable PHP object
+injection.
 
-**Errors.** `PackingFailedException` is thrown when packing unsupported objects (closures, generators, anonymous or
-internal final classes) and objects nested more than 128 levels deep, which includes cyclic references. When unpacking,
-`UnpackingFailedException` is thrown for a class that is not allowed, does not exist or cannot be instantiated,
-for an unknown or non-public property (except on `stdClass` and its subclasses), for a value that cannot be
-assigned to a property, and for objects nested more than 128 levels deep.
-Exceptions thrown by your own `__serialize()` and `__unserialize()` methods are not wrapped.
-
-**Limitations.**
-
- * The payload contains PHP class names, so it can only be read back by PHP code, and renaming or moving a class
-   or an enum case breaks previously stored data.
- * `__sleep()`, `__wakeup()` and `Serializable` are ignored; use `__serialize()` and `__unserialize()` instead.
- * Objects are packed as trees: a cyclic reference hits the nesting limit and throws, and an object referenced
-   twice is unpacked as two separate instances.
- * Objects share `unpack()`'s `$maxDepth` budget (128 by default) with arrays and maps, while packing objects is
-   capped at 128 levels.
-
-**Registration order.** `ObjectExtension` accepts any object, so register it after more specific extensions
-(for example, `TimestampExtension`) and after `CanBePackedTransformer`; otherwise it packs `Bin`, `Map`, `Ext` and
-your own `CanBePacked` types as objects. Starting from `MessagePack::packer()` and appending `ObjectExtension` with
-`extendWith()` gives the right order.
+Because `ObjectExtension` can handle many objects, register it after more specific extensions or transformers so they
+can process their values first. Starting with `MessagePack::packer()` and adding it with `extendWith()` preserves the
+built-in registration order.
 
 > *See [examples/object.php](examples/object.php) for a runnable example.*
-
-> *More extension examples can be found in the [examples/MessagePack](examples/MessagePack) directory.*
-
-> *To learn more about how extension types can be useful, check out this 
-> [article](https://dev.to/tarantool/advanced-messagepack-capabilities-4735).*
 
 
 ## Exceptions
 
-If an error occurs during packing/unpacking, a `PackingFailedException` or an `UnpackingFailedException` 
-will be thrown, respectively. In addition, an `InsufficientDataException` can be thrown during unpacking.
+Packing failures raise `PackingFailedException`, while unpacking failures raise `UnpackingFailedException`. If the
+buffer does not contain a complete value, the unpacker raises `InsufficientDataException`.
 
 ## Tests
 
-Run tests as follows:
+From the repository root, install the development dependencies and run the test suite with:
 
 ```sh
+composer install
 vendor/bin/phpunit
 ```
 
-Also, if you already have Docker installed, you can run the tests in a Docker container. First, create a container:
+If you prefer Docker, build the test image first:
 
 ```sh
 ./dockerfile.sh | docker build -t msgpack -
 ```
 
-The command above will create a container named `msgpack` with PHP 8.4 runtime. You may change the default runtime 
-by defining the `PHP_IMAGE` environment variable:
+This builds an image named `msgpack` with PHP 8.4. To use a different PHP image, set `PHP_IMAGE` when building:
 
 ```sh
 PHP_IMAGE='php:8.3-cli' ./dockerfile.sh | docker build -t msgpack -
 ```
 
-> *See a list of various images [here](https://hub.docker.com/_/php).*
+> *For a list of available PHP images, see the [official PHP image page on Docker Hub](https://hub.docker.com/_/php).*
 
-Then run the unit tests:
+Once the image is built, run the unit tests with:
 
 ```sh
 docker run --rm -v $PWD:/msgpack -w /msgpack msgpack
 ```
 
 
-#### Fuzzing
+### Fuzzing
 
-To ensure that the unpacking works correctly with malformed/semi-malformed data, you can use a testing technique 
-called [fuzzing](https://en.wikipedia.org/wiki/Fuzzing). The library ships with a helper file (target) 
-for [PHP-Fuzzer](https://github.com/nikic/PHP-Fuzzer) and can be used as follows:
+The repository includes a [PHP-Fuzzer](https://github.com/nikic/PHP-Fuzzer) target for checking how the unpacker handles
+malformed data. Run it with:
 
 ```sh
 php-fuzzer fuzz tests/fuzz_unpacker.php
 ```
 
 
-#### Performance
+### Performance
 
-To check performance, run:
+To benchmark the packer and unpacker, run:
 
 ```sh
 php -n -dzend_extension=opcache.so \
@@ -582,7 +535,7 @@ Ignored                     0         0
 ```
 </details>
 
-*With JIT:*
+To run the same benchmark with JIT enabled, use:
 
 ```sh
 php -n -dzend_extension=opcache.so \
@@ -694,8 +647,7 @@ Ignored                     0         0
 ```
 </details>
 
-You may change default benchmark settings by defining the following environment 
-variables:
+Use the following environment variables to adjust the benchmark defaults:
 
 | Name                | Default                                                                     |
 |---------------------|-----------------------------------------------------------------------------|
@@ -705,7 +657,8 @@ variables:
 | MP_BENCH_ROUNDS     | `3`                                                                         |
 | MP_BENCH_TESTS      | `-@slow`, *see the [list](tests/DataProvider.php) of available tests*       |
 
-For example:
+For example, these settings run one million iterations for five rounds and let you select tests by name, group, or
+regular expression:
 
 ```sh
 export MP_BENCH_TARGETS=pure_p
@@ -719,7 +672,7 @@ export MP_BENCH_TESTS='complex array, complex map'
 # export MP_BENCH_TESTS='/complex (array|map)/'
 ```
 
-Another example, benchmarking both the library and the [PECL extension](https://pecl.php.net/package/msgpack):
+If you have the PHP msgpack extension installed, you can optionally include it in the benchmark with:
 
 ```sh
 MP_BENCH_TARGETS=pure_p,pure_u,pecl_p,pecl_u \
@@ -833,7 +786,7 @@ Ignored                    24        24             0               7
 </details>
 
 
-*With JIT:*
+To run this comparison with JIT enabled, use:
 
 ```sh
 MP_BENCH_TARGETS=pure_p,pure_u,pecl_p,pecl_u \
@@ -946,9 +899,9 @@ Ignored                    24        24             0               7
 ```
 </details>
 
-> *Note that the msgpack extension (v2.1.2) doesn't support **ext**, **bin** and UTF-8 **str** types.*
+> *These example results use msgpack extension v2.1.2, which does not support **ext**, **bin**, or UTF-8 **str** types.*
 
 
 ## License
 
-The library is released under the MIT License. See the bundled [LICENSE](LICENSE) file for details.
+The library is released under the MIT License. See the [LICENSE](LICENSE) file for details.
