@@ -12,15 +12,14 @@
 namespace MessagePack\Tests\Unit;
 
 use Decimal\Decimal;
+use MessagePack\BigIntMode;
 use MessagePack\Exception\InsufficientDataException;
-use MessagePack\Exception\InvalidOptionException;
 use MessagePack\Exception\UnpackingFailedException;
 use MessagePack\Extension;
 use MessagePack\Extension\TimestampExtension;
 use MessagePack\Tests\DataProvider;
 use MessagePack\Type\Ext;
 use MessagePack\Unpacker;
-use MessagePack\UnpackOptions;
 use PHPUnit\Framework\TestCase;
 
 final class UnpackerTest extends TestCase
@@ -32,7 +31,7 @@ final class UnpackerTest extends TestCase
 
     protected function setUp() : void
     {
-        $this->unpacker = new Unpacker('', null, [new TimestampExtension()]);
+        $this->unpacker = new Unpacker('', extensions: [new TimestampExtension()]);
     }
 
     /**
@@ -170,7 +169,7 @@ final class UnpackerTest extends TestCase
     {
         $unpacker = new Unpacker(
             "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff",
-            UnpackOptions::BIGINT_AS_STR
+            bigIntMode: BigIntMode::AsString
         );
 
         self::assertSame('18446744073709551615', $unpacker->unpack());
@@ -183,7 +182,7 @@ final class UnpackerTest extends TestCase
     {
         $unpacker = new Unpacker(
             "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff",
-            UnpackOptions::BIGINT_AS_GMP
+            bigIntMode: BigIntMode::AsGmp
         );
 
         $uint64 = $unpacker->unpack();
@@ -199,7 +198,7 @@ final class UnpackerTest extends TestCase
     {
         $unpacker = new Unpacker(
             "\xcf"."\xff\xff\xff\xff"."\xff\xff\xff\xff",
-            UnpackOptions::BIGINT_AS_DEC
+            bigIntMode: BigIntMode::AsDecimal
         );
 
         $uint64 = $unpacker->unpack();
@@ -410,48 +409,6 @@ final class UnpackerTest extends TestCase
         self::fail('Buffer was not truncated');
     }
 
-    /**
-     * @dataProvider provideOptionsData
-     *
-     * @doesNotPerformAssertions
-     */
-    public function testConstructorSetsOptions($options) : void
-    {
-        new Unpacker('', $options);
-    }
-
-    public static function provideOptionsData() : array
-    {
-        return [
-            [0],
-            [null],
-            [UnpackOptions::fromDefaults()],
-        ];
-    }
-
-    /**
-     * @dataProvider provideInvalidOptionsData
-     *
-     * @param UnpackOptions|int|null $options
-     */
-    public function testConstructorThrowsExceptionOnInvalidOptions($options) : void
-    {
-        $this->expectException(InvalidOptionException::class);
-        $this->expectExceptionMessageMatches('/Invalid option .+?, use .+?/');
-
-        new Unpacker('', $options);
-    }
-
-    public static function provideInvalidOptionsData() : array
-    {
-        return [
-            [UnpackOptions::BIGINT_AS_STR | UnpackOptions::BIGINT_AS_GMP],
-            [UnpackOptions::BIGINT_AS_STR | UnpackOptions::BIGINT_AS_DEC],
-            [UnpackOptions::BIGINT_AS_GMP | UnpackOptions::BIGINT_AS_DEC],
-            [UnpackOptions::BIGINT_AS_STR | UnpackOptions::BIGINT_AS_GMP | UnpackOptions::BIGINT_AS_DEC],
-        ];
-    }
-
     public function testConstructorSetsTransformers() : void
     {
         $obj = new \stdClass();
@@ -463,7 +420,7 @@ final class UnpackerTest extends TestCase
             ->with(self::isInstanceOf(Unpacker::class), 1, 128)
             ->willReturn($obj);
 
-        $unpacker = new Unpacker('', null, [$transformer]);
+        $unpacker = new Unpacker('', extensions: [$transformer]);
 
         self::assertSame($obj, $unpacker->reset("\xd4\x05\x01")->unpack());
     }
@@ -762,11 +719,11 @@ final class UnpackerTest extends TestCase
         $packedMap = "\xdf\x00\x00\x00\x01\xcf\xff\xff\xff\xff\xff\xff\xff\xff\x01"; // {18446744073709551615: 1}
 
         foreach ([
-            UnpackOptions::BIGINT_AS_STR,
-            UnpackOptions::BIGINT_AS_GMP,
-            UnpackOptions::BIGINT_AS_DEC,
+            BigIntMode::AsString,
+            BigIntMode::AsGmp,
+            BigIntMode::AsDecimal,
         ] as $bigIntMode) {
-            $unpacker = new Unpacker($packedMap, $bigIntMode);
+            $unpacker = new Unpacker($packedMap, bigIntMode: $bigIntMode);
             $unpacked = $unpacker->unpack();
 
             self::assertSame(['18446744073709551615' => 1], $unpacked);

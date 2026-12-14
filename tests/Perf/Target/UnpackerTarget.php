@@ -22,7 +22,7 @@ class UnpackerTarget implements Target
 
     public function __construct(?string $name = null, ?Unpacker $unpacker = null)
     {
-        $this->unpacker = $unpacker ?: new Unpacker('', null, [new TimestampExtension()]);
+        $this->unpacker = $unpacker ?: new Unpacker('', extensions: [new TimestampExtension()]);
         $this->name = $name ?: get_class($this->unpacker);
     }
 

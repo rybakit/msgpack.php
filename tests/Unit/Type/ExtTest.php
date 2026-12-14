@@ -33,7 +33,7 @@ final class ExtTest extends TestCase
     {
         $type = 3;
         $data = "\xaa";
-        $packer = new Packer(null, [new CanBePackedTransformer()]);
+        $packer = new Packer(transformers: [new CanBePackedTransformer()]);
 
         $packed = $packer->pack(new Ext($type, $data));
         $unpacked = (new Unpacker($packed))->unpack();
