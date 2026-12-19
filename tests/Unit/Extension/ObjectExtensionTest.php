@@ -27,6 +27,7 @@ use MessagePack\Tests\Unit\Extension\Fixtures\PrivatePropsDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\ReadonlyAndUninitializedDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\ReadonlyChildDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\SerializableDto;
+use MessagePack\Tests\Unit\Extension\Fixtures\SerializableStdClassSubclass;
 use MessagePack\Tests\Unit\Extension\Fixtures\SimpleDto;
 use MessagePack\Tests\Unit\Extension\Fixtures\StdClassSubclass;
 use MessagePack\Tests\Unit\Extension\Fixtures\StringBackedEnum;
@@ -82,13 +83,26 @@ final class ObjectExtensionTest extends TestCase
 
     public function testRoundTripStdClassSubclassUsesSerializeMethods() : void
     {
-        $obj = new StdClassSubclass();
+        $obj = new SerializableStdClassSubclass();
         $obj->value = 'Alice';
 
         $result = $this->packAndUnpack($obj);
 
-        self::assertInstanceOf(StdClassSubclass::class, $result);
+        self::assertInstanceOf(SerializableStdClassSubclass::class, $result);
         self::assertSame('alice', $result->value);
+    }
+
+    public function testRoundTripStdClassSubclassWithoutSerializeMethods() : void
+    {
+        $obj = new StdClassSubclass();
+        $obj->declared = 'value';
+        $obj->dynamic = 42;
+
+        $result = $this->packAndUnpack($obj);
+
+        self::assertInstanceOf(StdClassSubclass::class, $result);
+        self::assertSame('value', $result->declared);
+        self::assertSame(42, $result->dynamic);
     }
 
     public function testRoundTripNestedStdClass() : void
