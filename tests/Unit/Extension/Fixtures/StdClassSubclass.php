@@ -13,15 +13,5 @@ namespace MessagePack\Tests\Unit\Extension\Fixtures;
 
 class StdClassSubclass extends \stdClass
 {
-    public string $value = '';
-
-    public function __serialize() : array
-    {
-        return ['value' => strtoupper($this->value)];
-    }
-
-    public function __unserialize(array $data) : void
-    {
-        $this->value = strtolower($data['value']);
-    }
+    public string $declared = '';
 }
